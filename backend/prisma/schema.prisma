@@ -1,0 +1,15 @@
+// Prisma schema — Social University Platform
+//
+// Phase 1: FOUNDATION ONLY.
+// The datasource and client generator are configured here. Domain models
+// (User, Event, Tag, Participation, ReliabilityScore, ...) are intentionally
+// NOT defined yet and will be added in a later phase.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
