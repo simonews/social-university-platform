@@ -4,13 +4,14 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 4: Events API.** The Events backend module is live: create
-> (with on-the-fly tags + automatic creator enrollment), list with rich
-> filtering/sorting, public detail, update, and cancel — all on the consistent
-> response envelope, with `Tag.usageCount` maintained as event tags change.
-> Authentication, generic join/leave logic, the reliability scoring algorithm,
-> and frontend integration are not implemented yet. Event creation/update/cancel
-> take a **temporary `creatorId`** in the body until auth exists.
+> **Status — Phase 5: Authentication.** JWT auth is live: register, login
+> (bcrypt-hashed passwords), `GET /auth/me`, a reusable `JwtAuthGuard` +
+> `@CurrentUser()` decorator, and authenticated self routes (`PATCH /users/me`,
+> `GET`/`PUT /users/me/interests`). The unsafe dev `PATCH /users/:id` and
+> `PUT /users/:id/interests` were removed. Events still take a **temporary
+> `creatorId`** in the body (to be replaced by the authenticated user in a later
+> phase). OAuth, refresh tokens, password reset, roles, and frontend integration
+> are not implemented yet.
 
 ## Tech stack
 
@@ -28,6 +29,7 @@ reliability score through tags and shared interests.
 - [NestJS 11](https://nestjs.com/) + TypeScript (strict)
 - Prisma ORM
 - PostgreSQL
+- JWT auth (`@nestjs/jwt`) + bcrypt password hashing
 - ESLint (flat config) + Prettier
 
 **Infrastructure (future)**
@@ -155,7 +157,12 @@ PORT=3001
 NODE_ENV=development
 CORS_ORIGIN=http://localhost:3000
 DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/social_university?schema=public"
+JWT_SECRET=change_me_dev_secret_override_in_production
+JWT_EXPIRES_IN=7d
 ```
+
+`JWT_SECRET` is required for auth; set a strong, unique value (never commit a
+real secret). `JWT_EXPIRES_IN` accepts values like `7d`, `12h`, `3600s`.
 
 Then generate the Prisma client (also runs on install):
 
@@ -318,30 +325,68 @@ Paginated list endpoints put the rows and metadata inside `data`:
 { "success": true, "data": { "items": [], "pagination": { "page": 1, "limit": 20, "total": 0, "totalPages": 0 } } }
 ```
 
-> **Note:** authentication does not exist yet, so endpoints that will later be
-> scoped to the current user (profile update, interests) currently take a `:id`
-> and are **development-only**.
+### Authentication
+
+JWT Bearer auth. Register or log in to obtain an `accessToken`, then send it on
+protected routes:
+
+```
+Authorization: Bearer <accessToken>
+```
+
+The JWT payload carries `sub` (user id), `username` and `email`, and expires per
+`JWT_EXPIRES_IN`. Passwords are hashed with bcrypt and never returned.
+
+| Method & path | Description |
+| --- | --- |
+| `POST /api/auth/register` | Create an account. Body: `email`, `username`, `displayName`, `password`, `university`, `course?`. Returns `{ user, accessToken }`. Duplicate email/username → 409. |
+| `POST /api/auth/login` | Body: `emailOrUsername`, `password`. Returns `{ user, accessToken }`. Invalid credentials → 401 (generic, never reveals whether the account exists). |
+| `GET /api/auth/me` | **Protected.** The current user's self profile (incl. `email` and interests). |
+
+`password` must be 8–128 chars with at least one uppercase, one lowercase and
+one digit. `username` is 3–30 chars of letters, numbers, `_` or `.`.
+
+**Seeded users** all share the development password **`Password123!`** (set,
+hashed, by the seed). For example, log in as Giulia:
+
+```bash
+curl -X POST http://localhost:3001/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"emailOrUsername":"giuliarossi","password":"Password123!"}'
+
+# then call a protected route with the returned token
+curl http://localhost:3001/api/auth/me -H "Authorization: Bearer <accessToken>"
+```
 
 ### Users
+
+`GET` routes are public. Self-mutations are authenticated via `/me` (the token
+identifies the user). The old `PATCH /users/:id` and `PUT /users/:id/interests`
+dev endpoints were **removed** in Phase 5.
 
 | Method & path | Description |
 | --- | --- |
 | `GET /api/users` | Paginated users. Query: `page`, `limit`, `university`, `search` (matches username / displayName / course). Never returns `email`. |
 | `GET /api/users/:id` | Public profile + interests (tags), `createdEventsCount`, `joinedEventsCount`. |
-| `PATCH /api/users/:id` | **Dev-only** profile update. Editable: `displayName`, `avatarUrl`, `bio`, `university`, `course`. Sending `id`/`email`/`username`/`reliabilityScore` is rejected. Becomes `PATCH /api/users/me` after auth. |
-| `GET /api/users/:id/interests` | The user's interest tags. |
-| `PUT /api/users/:id/interests` | Replace all interests transactionally with `{ "tagIds": ["uuid", ...] }` (empty array clears). |
+| `GET /api/users/:id/interests` | A user's interest tags (public). |
+| `PATCH /api/users/me` | **Protected.** Update own profile. Editable: `displayName`, `avatarUrl`, `bio`, `university`, `course`. Sending `id`/`email`/`username`/`reliabilityScore` is rejected. |
+| `GET /api/users/me/interests` | **Protected.** Current user's interest tags. |
+| `PUT /api/users/me/interests` | **Protected.** Replace own interests with `{ "tagIds": ["uuid", ...] }` (empty array clears). |
 
 Examples:
 
 ```bash
 curl "http://localhost:3001/api/users?search=giulia&limit=10"
 
-curl -X PATCH http://localhost:3001/api/users/<uuid> \
+# update own profile (token from login)
+curl -X PATCH http://localhost:3001/api/users/me \
+  -H "Authorization: Bearer <accessToken>" \
   -H "Content-Type: application/json" \
   -d '{"bio":"Updated bio","course":"Computer Science"}'
 
-curl -X PUT http://localhost:3001/api/users/<uuid>/interests \
+# replace own interests
+curl -X PUT http://localhost:3001/api/users/me/interests \
+  -H "Authorization: Bearer <accessToken>" \
   -H "Content-Type: application/json" \
   -d '{"tagIds":["<tag-uuid-1>","<tag-uuid-2>"]}'
 ```

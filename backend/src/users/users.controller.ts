@@ -1,5 +1,18 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Put, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { AuthenticatedUser } from '../auth/types/authenticated-user';
 import { QueryUsersDto } from './dto/query-users.dto';
 import { ReplaceInterestsDto } from './dto/replace-interests.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -14,24 +27,36 @@ export class UsersController {
     return this.usersService.findMany(query);
   }
 
+  // ---- Authenticated self routes ----
+  // Declared before the ':id' routes so "me" is never parsed as a UUID id.
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('me')
+  updateMe(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateUserDto) {
+    return this.usersService.update(user.id, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('me/interests')
+  getMyInterests(@CurrentUser() user: AuthenticatedUser) {
+    return this.usersService.getInterests(user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Put('me/interests')
+  replaceMyInterests(@CurrentUser() user: AuthenticatedUser, @Body() dto: ReplaceInterestsDto) {
+    return this.usersService.replaceInterests(user.id, dto.tagIds);
+  }
+
+  // ---- Public routes ----
+
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.usersService.findOne(id);
   }
 
-  // Development-only profile update. Becomes PATCH /users/me once auth exists.
-  @Patch(':id')
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserDto) {
-    return this.usersService.update(id, dto);
-  }
-
   @Get(':id/interests')
   getInterests(@Param('id', ParseUUIDPipe) id: string) {
     return this.usersService.getInterests(id);
-  }
-
-  @Put(':id/interests')
-  replaceInterests(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ReplaceInterestsDto) {
-    return this.usersService.replaceInterests(id, dto.tagIds);
   }
 }

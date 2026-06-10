@@ -19,11 +19,18 @@ import {
   TagCategory,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import * as bcrypt from 'bcryptjs';
 
 // Single source of truth for tag normalization, shared with the Tags module.
 import { normalizeTagName } from '../src/common/utils/normalize-tag';
 
 const prisma = new PrismaClient();
+
+/**
+ * All seeded users share this development password (hashed below). Documented
+ * in the README. NEVER use this in production.
+ */
+const DEV_PASSWORD = 'Password123!';
 
 function daysFromNow(days: number, hour = 18, minutes = 0): Date {
   const date = new Date();
@@ -99,7 +106,8 @@ async function main(): Promise<void> {
     reliabilityScore: 88, // 100 - 15 (NO_SHOW) + 3 (ORGANIZER_BONUS)
   };
   const users = [simone, giulia, marco, elena, luca];
-  await prisma.user.createMany({ data: users });
+  const passwordHash = await bcrypt.hash(DEV_PASSWORD, 10);
+  await prisma.user.createMany({ data: users.map((user) => ({ ...user, passwordHash })) });
 
   // ---- Tags (8) ------------------------------------------------------------
   const tagDefs: Array<{ name: string; category: TagCategory; createdById: string | null }> = [
