@@ -4,12 +4,13 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 3: Users & Tags APIs.** The first real backend endpoints are
-> live: Users (list, profile, dev update, interests) and Tags (list, search,
-> get-or-create, detail), with class-validator DTOs, reusable tag normalization,
-> and a consistent response envelope. Authentication, event/participation APIs,
-> the reliability scoring algorithm, and frontend integration are not implemented
-> yet. The frontend still runs on placeholder screens and mock data.
+> **Status — Phase 4: Events API.** The Events backend module is live: create
+> (with on-the-fly tags + automatic creator enrollment), list with rich
+> filtering/sorting, public detail, update, and cancel — all on the consistent
+> response envelope, with `Tag.usageCount` maintained as event tags change.
+> Authentication, generic join/leave logic, the reliability scoring algorithm,
+> and frontend integration are not implemented yet. Event creation/update/cancel
+> take a **temporary `creatorId`** in the body until auth exists.
 
 ## Tech stack
 
@@ -363,6 +364,67 @@ curl -X POST http://localhost:3001/api/tags \
   -H "Content-Type: application/json" \
   -d '{"name":"Analisi 2","category":"STUDY"}'
 ```
+
+### Events
+
+> **Temporary:** event create/update/cancel take a `creatorId` in the body. This
+> is a stand-in for the authenticated user and will be removed once auth lands
+> (`creatorId` will come from the JWT, and ownership checks will use it).
+
+| Method & path | Description |
+| --- | --- |
+| `GET /api/events` | Paginated events. Query: `page`, `limit`, `search` (title/description/locationName), `university` (creator's), `tag` (name or normalizedName), `category`, `status`, `visibility`, `creatorId`, `from`, `to` (ISO), `sort` = `upcoming` \| `recent` \| `popular`. **Default:** ACTIVE events starting in the future, sorted `upcoming`. Each row includes creator summary, tags, `participantsCount` and `availableSpots` (null when unlimited). No participant list. |
+| `GET /api/events/:id` | Full detail + a participants preview (max 10, only JOINED/ATTENDED, public fields, no emails). |
+| `POST /api/events` | Create an event. Resolves `tagIds` + `newTags` (get-or-create, deduplicated), links them, bumps each attached tag's `usageCount` by 1, and enrolls the creator as a JOINED participant — all in one transaction. |
+| `PATCH /api/events/:id` | Update (creator only). Rejects CANCELLED/COMPLETED events. Validates dates; rejects lowering `maxParticipants` below the current participant count. If tags are provided, replaces them transactionally and adjusts `usageCount` (+1 added / −1 removed, clamped at 0). |
+| `PATCH /api/events/:id/cancel` | Set status to CANCELLED (creator only; cannot cancel a COMPLETED event). The event is not deleted. |
+
+The default time window applies only when no `from`/`to` and no explicit
+`status` are given; passing a `status` (e.g. `COMPLETED`) drops the future-only
+filter so past events are returned.
+
+Examples:
+
+```bash
+# default upcoming feed
+curl "http://localhost:3001/api/events"
+
+# filtered: sport events tagged "calcetto", upcoming
+curl "http://localhost:3001/api/events?category=SPORT&tag=calcetto&sort=upcoming"
+
+# create (creatorId is temporary)
+curl -X POST http://localhost:3001/api/events \
+  -H "Content-Type: application/json" \
+  -d '{
+    "creatorId": "<user-uuid>",
+    "title": "Studio Analisi 2",
+    "description": "Sessione pre-esame",
+    "locationName": "Biblioteca Centrale",
+    "startTime": "2026-09-20T15:00:00.000Z",
+    "endTime": "2026-09-20T18:00:00.000Z",
+    "maxParticipants": 6,
+    "visibility": "PUBLIC",
+    "tagIds": ["<existing-tag-uuid>"],
+    "newTags": [{ "name": "Ripasso", "category": "STUDY" }]
+  }'
+
+# update
+curl -X PATCH http://localhost:3001/api/events/<event-uuid> \
+  -H "Content-Type: application/json" \
+  -d '{"creatorId":"<user-uuid>","maxParticipants":10}'
+
+# cancel
+curl -X PATCH http://localhost:3001/api/events/<event-uuid>/cancel \
+  -H "Content-Type: application/json" \
+  -d '{"creatorId":"<user-uuid>"}'
+```
+
+**`usageCount` behavior:** a tag's `usageCount` is incremented when it is
+attached to an event and decremented (never below 0) when removed during an
+update. Adding/removing user *interests* (Phase 3) still does not touch
+`usageCount`; full reconciliation of the counter across events and interests is
+deferred. `GET /api/tags/:id` exposes both the stored `usageCount` and the live
+`eventsCount`/`interestedUsersCount`, so any drift is visible.
 
 ### Tag normalization
 
