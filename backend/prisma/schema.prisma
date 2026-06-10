@@ -1,9 +1,8 @@
 // Prisma schema — Social University Platform
 //
-// Phase 1: FOUNDATION ONLY.
-// The datasource and client generator are configured here. Domain models
-// (User, Event, Tag, Participation, ReliabilityScore, ...) are intentionally
-// NOT defined yet and will be added in a later phase.
+// Phase 2: complete MVP data model.
+// 7 models, 5 enums. Business logic (scoring, normalization, waitlists)
+// is intentionally NOT implemented here — only storage and constraints.
 
 generator client {
   provider = "prisma-client-js"
@@ -12,4 +11,196 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum EventVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum EventStatus {
+  DRAFT
+  ACTIVE
+  CANCELLED
+  COMPLETED
+}
+
+enum ParticipationStatus {
+  JOINED
+  WAITLISTED
+  CANCELLED
+  ATTENDED
+  NO_SHOW
+}
+
+enum TagCategory {
+  STUDY
+  SPORT
+  SOCIAL
+  GAMING
+  TECH
+  OTHER
+}
+
+enum ReliabilityAction {
+  ATTENDED_EVENT
+  CANCELLED_EARLY
+  CANCELLED_LATE
+  NO_SHOW
+  ORGANIZER_BONUS
+  MANUAL_ADJUSTMENT
+}
+
+// ---------------------------------------------------------------------------
+// Models
+// ---------------------------------------------------------------------------
+
+/// A student/user of the platform.
+/// `reliabilityScore` is denormalized for fast reads; `reliabilityHistory`
+/// is the audit trail every change must be written to.
+model User {
+  id               String   @id @default(uuid()) @db.Uuid
+  email            String   @unique
+  username         String   @unique
+  displayName      String
+  avatarUrl        String?
+  bio              String?
+  university       String
+  course           String?
+  reliabilityScore Float    @default(100)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  createdEvents       Event[]              @relation("EventCreator")
+  eventParticipations EventParticipant[]
+  interests           UserInterest[]
+  createdTags         Tag[]                @relation("TagCreator")
+  reliabilityHistory  ReliabilityHistory[]
+
+  @@index([university])
+}
+
+/// An event created by a user. Only the EVENT location is stored —
+/// user location tracking is out of scope by design.
+/// `maxParticipants = null` means unlimited capacity.
+model Event {
+  id              String          @id @default(uuid()) @db.Uuid
+  creatorId       String          @db.Uuid
+  title           String
+  description     String?
+  locationName    String
+  latitude        Float?
+  longitude       Float?
+  startTime       DateTime
+  endTime         DateTime?
+  maxParticipants Int?
+  visibility      EventVisibility @default(PUBLIC)
+  status          EventStatus     @default(ACTIVE)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  creator            User                 @relation("EventCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  participants       EventParticipant[]
+  tags               EventTag[]
+  reliabilityHistory ReliabilityHistory[]
+
+  @@index([creatorId])
+  @@index([startTime])
+  @@index([status])
+  @@index([visibility])
+  @@index([latitude, longitude])
+  @@index([createdAt])
+}
+
+/// A user's participation in an event. One record per (event, user):
+/// status transitions (JOINED -> ATTENDED / NO_SHOW / CANCELLED) update
+/// the same row instead of inserting new ones.
+model EventParticipant {
+  id        String              @id @default(uuid()) @db.Uuid
+  eventId   String              @db.Uuid
+  userId    String              @db.Uuid
+  status    ParticipationStatus @default(JOINED)
+  joinedAt  DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+  @@index([userId])
+  @@index([status])
+}
+
+/// A dynamic, user-generated tag. `normalizedName` is the canonical,
+/// deduplicated form ("Analisi 2" / "ANALISI_2" -> "analisi2"); the
+/// normalization algorithm lives in service logic (later phase) — the DB
+/// only enforces uniqueness. `usageCount` is denormalized for fast
+/// "popular tags" queries.
+model Tag {
+  id             String       @id @default(uuid()) @db.Uuid
+  name           String
+  normalizedName String       @unique
+  category       TagCategory?
+  usageCount     Int          @default(0)
+  createdById    String?      @db.Uuid
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  createdBy       User?          @relation("TagCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  events          EventTag[]
+  interestedUsers UserInterest[]
+
+  @@index([category])
+  @@index([usageCount])
+}
+
+/// Join table: tags attached to an event (many-to-many).
+model EventTag {
+  eventId   String   @db.Uuid
+  tagId     String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tag   Tag   @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, tagId])
+  @@index([tagId])
+}
+
+/// Join table: tags a user follows as interests (many-to-many).
+model UserInterest {
+  userId    String   @db.Uuid
+  tagId     String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([userId, tagId])
+  @@index([tagId])
+}
+
+/// Append-only audit trail of reliability score changes. The scoring
+/// algorithm is implemented in a later phase — this only models storage.
+/// `eventId` is optional: manual adjustments may not reference an event,
+/// and history survives event deletion (SetNull).
+model ReliabilityHistory {
+  id         String            @id @default(uuid()) @db.Uuid
+  userId     String            @db.Uuid
+  eventId    String?           @db.Uuid
+  action     ReliabilityAction
+  scoreDelta Float
+  reason     String?
+  createdAt  DateTime          @default(now())
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([eventId])
+  @@index([action])
 }

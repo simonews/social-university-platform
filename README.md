@@ -4,10 +4,10 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 1: Foundation.** This phase establishes the technical
-> foundation only. No business logic, authentication, API endpoints, or
-> database models are implemented yet. The frontend ships placeholder screens
-> backed by mock data so the architecture and design system are tangible.
+> **Status — Phase 2: Database modeling.** The full MVP data model is in place:
+> 7 Prisma models, 5 enums, the initial migration, and a realistic seed dataset.
+> Business APIs, authentication, and the reliability scoring algorithm are not
+> implemented yet. The frontend still runs on placeholder screens and mock data.
 
 ## Tech stack
 
@@ -72,7 +72,9 @@ social-university-platform/
     │   ├── participation/
     │   └── reliability/
     ├── prisma/
-    │   └── schema.prisma         # Datasource + generator (no models yet)
+    │   ├── schema.prisma         # Full MVP schema: 7 models, 5 enums
+    │   ├── migrations/           # SQL migrations (init)
+    │   └── seed.ts               # Realistic mock dataset
     └── ...config files
 ```
 
@@ -158,7 +160,21 @@ Then generate the Prisma client (also runs on install):
 npm run prisma:generate
 ```
 
-> No migrations are needed yet — the schema defines no models in this phase.
+Apply the initial migration (creates all tables, enums, indexes):
+
+```bash
+npm run prisma:migrate
+```
+
+Seed the database with realistic mock data (5 users, 8 tags, 6 events,
+participations, interests, reliability history):
+
+```bash
+npm run prisma:seed
+```
+
+> The seed is idempotent: it wipes all tables and recreates the dataset, so it
+> can be re-run at any time to reset local data.
 
 ## Run
 
@@ -202,7 +218,73 @@ npm run dev
 | `npm run format` | Format with Prettier |
 | `npm run prisma:generate` | Generate the Prisma client |
 | `npm run prisma:migrate` | Create/apply a dev migration |
+| `npm run prisma:seed` | Reset and seed the database with mock data |
 | `npm run prisma:studio` | Open Prisma Studio |
+
+## Database schema
+
+Defined in `backend/prisma/schema.prisma` (PostgreSQL). All primary keys are
+UUIDs stored as native `uuid` columns.
+
+### Models
+
+| Model | Purpose |
+| --- | --- |
+| `User` | Student profile. `reliabilityScore` (default `100`) is denormalized for fast reads; every change must also append to `ReliabilityHistory`. |
+| `Event` | An event created by a user. Stores only the **event's** location (`locationName` + optional coordinates) — user location tracking is out of scope. `maxParticipants = null` means unlimited. |
+| `EventParticipant` | One row per `(event, user)` (unique constraint). Status transitions (`JOINED → ATTENDED / NO_SHOW / CANCELLED / WAITLISTED`) update the row in place. |
+| `Tag` | Dynamic, user-generated. `name` keeps the display form; `normalizedName` (unique) is the canonical deduplicated form (`"Analisi 2"` / `"ANALISI_2"` → `analisi2`). `usageCount` is denormalized for "popular tags" queries. `createdById` is optional (system tags / deleted creators). |
+| `EventTag` | Event ↔ Tag many-to-many, composite PK `(eventId, tagId)`. |
+| `UserInterest` | User ↔ Tag many-to-many (a user's interests), composite PK `(userId, tagId)`. |
+| `ReliabilityHistory` | Append-only audit trail of score changes (`action`, `scoreDelta`, optional `reason`). `eventId` is optional and survives event deletion (`SET NULL`). |
+
+### Enums
+
+`EventVisibility` (PUBLIC, PRIVATE) · `EventStatus` (DRAFT, ACTIVE, CANCELLED,
+COMPLETED) · `ParticipationStatus` (JOINED, WAITLISTED, CANCELLED, ATTENDED,
+NO_SHOW) · `TagCategory` (STUDY, SPORT, SOCIAL, GAMING, TECH, OTHER) ·
+`ReliabilityAction` (ATTENDED_EVENT, CANCELLED_EARLY, CANCELLED_LATE, NO_SHOW,
+ORGANIZER_BONUS, MANUAL_ADJUSTMENT)
+
+### Relations at a glance
+
+```
+User 1──n Event (creator)          Event n──n Tag   (via EventTag)
+User n──n Event (EventParticipant) User  n──n Tag   (via UserInterest)
+User 1──n ReliabilityHistory       Event 1──n ReliabilityHistory (optional)
+User 1──n Tag (createdBy, optional)
+```
+
+### Design decisions
+
+- **Two denormalized counters** (`User.reliabilityScore`, `Tag.usageCount`)
+  trade write-side bookkeeping for cheap, frequent reads. Both have an
+  authoritative source to rebuild from (history table / join-table counts).
+- **Explicit join tables** (instead of Prisma implicit M2M) because both
+  carry metadata (`createdAt`) and `EventParticipant` carries a status
+  lifecycle.
+- **Tag normalization lives in service logic** (later phase). The DB only
+  enforces uniqueness of `normalizedName`.
+- **Delete behaviors:** user deletion cascades to their events,
+  participations, interests and history; event deletion cascades to
+  participations/tags links but **preserves** reliability history
+  (`SET NULL`); tag creator deletion preserves the tag (`SET NULL`).
+- **Indexes** target the MVP's hot queries: feeds (`startTime`, `status`,
+  `visibility`, `createdAt`), discovery by tag (`EventTag.tagId`,
+  `UserInterest.tagId`), per-user lookups (`EventParticipant.userId`,
+  `ReliabilityHistory(userId, createdAt)`), and popular tags
+  (`Tag.usageCount`). Unique constraints already provide the indexes for
+  `email`, `username`, `normalizedName`, and `(eventId, userId)`.
+
+### Database commands
+
+```bash
+cd backend
+npm run prisma:generate   # (re)generate the Prisma client
+npm run prisma:migrate    # apply migrations (dev) / create new ones
+npm run prisma:seed       # reset + insert the mock dataset
+npm run prisma:studio     # browse data in Prisma Studio
+```
 
 ## Design system
 
