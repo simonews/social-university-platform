@@ -9,6 +9,7 @@ import {
 import { HttpAdapterHost } from '@nestjs/core';
 
 interface ErrorResponseBody {
+  success: false;
   statusCode: number;
   timestamp: string;
   path: string;
@@ -17,7 +18,9 @@ interface ErrorResponseBody {
 }
 
 /**
- * Catches every unhandled exception and returns a consistent JSON envelope.
+ * Catches every unhandled exception and returns a consistent JSON envelope
+ * ({ "success": false, ... }) that mirrors the success envelope produced by
+ * ResponseInterceptor.
  *
  * Uses `HttpAdapterHost` instead of importing platform (Express) types so the
  * filter stays transport-agnostic. 5xx errors are logged with their stack.
@@ -41,6 +44,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const { message, error } = this.describe(exception, httpStatus);
 
     const responseBody: ErrorResponseBody = {
+      success: false,
       statusCode: httpStatus,
       timestamp: new Date().toISOString(),
       path: httpAdapter.getRequestUrl(request) as string,

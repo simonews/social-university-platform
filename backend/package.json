@@ -16,7 +16,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "postinstall": "prisma generate",
-    "prisma:seed": "prisma db seed"
+    "prisma:seed": "prisma db seed",
+    "test:normalize": "ts-node src/common/utils/normalize-tag.check.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

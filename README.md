@@ -4,10 +4,12 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 2: Database modeling.** The full MVP data model is in place:
-> 7 Prisma models, 5 enums, the initial migration, and a realistic seed dataset.
-> Business APIs, authentication, and the reliability scoring algorithm are not
-> implemented yet. The frontend still runs on placeholder screens and mock data.
+> **Status — Phase 3: Users & Tags APIs.** The first real backend endpoints are
+> live: Users (list, profile, dev update, interests) and Tags (list, search,
+> get-or-create, detail), with class-validator DTOs, reusable tag normalization,
+> and a consistent response envelope. Authentication, event/participation APIs,
+> the reliability scoring algorithm, and frontend integration are not implemented
+> yet. The frontend still runs on placeholder screens and mock data.
 
 ## Tech stack
 
@@ -285,6 +287,91 @@ npm run prisma:migrate    # apply migrations (dev) / create new ones
 npm run prisma:seed       # reset + insert the mock dataset
 npm run prisma:studio     # browse data in Prisma Studio
 ```
+
+## API
+
+Base URL: `http://localhost:3001/api`. Every endpoint returns a consistent
+envelope.
+
+Success (`ResponseInterceptor`):
+
+```json
+{ "success": true, "data": { } }
+```
+
+Error (`AllExceptionsFilter`):
+
+```json
+{
+  "success": false,
+  "statusCode": 404,
+  "timestamp": "2026-06-10T08:00:00.000Z",
+  "path": "/api/users/...",
+  "message": "User ... not found"
+}
+```
+
+Paginated list endpoints put the rows and metadata inside `data`:
+
+```json
+{ "success": true, "data": { "items": [], "pagination": { "page": 1, "limit": 20, "total": 0, "totalPages": 0 } } }
+```
+
+> **Note:** authentication does not exist yet, so endpoints that will later be
+> scoped to the current user (profile update, interests) currently take a `:id`
+> and are **development-only**.
+
+### Users
+
+| Method & path | Description |
+| --- | --- |
+| `GET /api/users` | Paginated users. Query: `page`, `limit`, `university`, `search` (matches username / displayName / course). Never returns `email`. |
+| `GET /api/users/:id` | Public profile + interests (tags), `createdEventsCount`, `joinedEventsCount`. |
+| `PATCH /api/users/:id` | **Dev-only** profile update. Editable: `displayName`, `avatarUrl`, `bio`, `university`, `course`. Sending `id`/`email`/`username`/`reliabilityScore` is rejected. Becomes `PATCH /api/users/me` after auth. |
+| `GET /api/users/:id/interests` | The user's interest tags. |
+| `PUT /api/users/:id/interests` | Replace all interests transactionally with `{ "tagIds": ["uuid", ...] }` (empty array clears). |
+
+Examples:
+
+```bash
+curl "http://localhost:3001/api/users?search=giulia&limit=10"
+
+curl -X PATCH http://localhost:3001/api/users/<uuid> \
+  -H "Content-Type: application/json" \
+  -d '{"bio":"Updated bio","course":"Computer Science"}'
+
+curl -X PUT http://localhost:3001/api/users/<uuid>/interests \
+  -H "Content-Type: application/json" \
+  -d '{"tagIds":["<tag-uuid-1>","<tag-uuid-2>"]}'
+```
+
+### Tags
+
+| Method & path | Description |
+| --- | --- |
+| `GET /api/tags` | Paginated tags. Query: `page`, `limit`, `category`, `search`, `sort` = `popular` \| `recent` \| `alphabetical` (default `popular`). |
+| `GET /api/tags/search?q=...` | Autocomplete. `q` ≥ 2 chars; matches name + normalizedName; max 10, ordered by `usageCount` desc then name. |
+| `POST /api/tags` | Get-or-create. `{ "name": "Analisi 2", "category": "STUDY" }` (category optional). If the normalized name already exists, returns the existing tag unchanged. |
+| `GET /api/tags/:id` | Single tag + `eventsCount` and `interestedUsersCount`. |
+
+Examples:
+
+```bash
+curl "http://localhost:3001/api/tags?category=SPORT&sort=popular"
+curl "http://localhost:3001/api/tags/search?q=anal"
+curl -X POST http://localhost:3001/api/tags \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Analisi 2","category":"STUDY"}'
+```
+
+### Tag normalization
+
+`normalizeTagName` (`src/common/utils/normalize-tag.ts`) produces the canonical,
+deduplicated form stored in `Tag.normalizedName`: trim → lowercase → strip
+accents → keep only `[a-z0-9]`. So `"Analisi 2"`, `"ANALISI_2"` and
+`"Analisi-2!"` all collapse to `analisi2`, and creating any of them returns the
+same single tag. A name that normalizes to an empty string (only punctuation) is
+rejected with 400. Run `npm run test:normalize` to verify the rules.
 
 ## Design system
 

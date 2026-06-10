@@ -20,21 +20,10 @@ import {
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 
-const prisma = new PrismaClient();
+// Single source of truth for tag normalization, shared with the Tags module.
+import { normalizeTagName } from '../src/common/utils/normalize-tag';
 
-/**
- * Minimal placeholder normalization (lowercase + strip non-alphanumerics):
- * "Analisi 2" -> "analisi2", "ANALISI_2" -> "analisi2".
- * The real, richer normalization lives in service logic in a later phase —
- * the DB only guarantees uniqueness of the normalized form.
- */
-function normalizeTagName(name: string): string {
-  return name
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]/g, '');
-}
+const prisma = new PrismaClient();
 
 function daysFromNow(days: number, hour = 18, minutes = 0): Date {
   const date = new Date();
