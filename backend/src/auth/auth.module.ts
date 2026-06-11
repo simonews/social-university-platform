@@ -5,6 +5,7 @@ import { JwtModule, type JwtModuleOptions, type JwtSignOptions } from '@nestjs/j
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from './guards/optional-jwt-auth.guard';
 
 @Module({
   imports: [
@@ -21,9 +22,9 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard],
-  // Exported so feature modules (e.g. Users) can protect routes without
-  // re-wiring JWT; AuthModule itself depends on no feature module.
-  exports: [JwtAuthGuard, JwtModule],
+  providers: [AuthService, JwtAuthGuard, OptionalJwtAuthGuard],
+  // The guards are exported for importing modules to protect routes, and
+  // JwtModule is re-exported so their JwtService dependency resolves there too.
+  exports: [JwtAuthGuard, OptionalJwtAuthGuard, JwtModule],
 })
 export class AuthModule {}
