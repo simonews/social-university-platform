@@ -21,11 +21,6 @@ import {
 import { NewTagInputDto } from './new-tag-input.dto';
 
 export class CreateEventDto {
-  // TEMPORARY: until auth exists the creator is supplied in the body. Once JWT
-  // auth lands this field is removed and creatorId comes from the token.
-  @IsUUID()
-  creatorId!: string;
-
   @IsString()
   @MinLength(3)
   @MaxLength(80)

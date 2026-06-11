@@ -4,12 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EventStatus, ParticipationStatus, Prisma } from '@prisma/client';
+import { EventStatus, EventVisibility, ParticipationStatus, Prisma } from '@prisma/client';
 
+import { AuthenticatedUser } from '../auth/types/authenticated-user';
 import { normalizeTagName } from '../common/utils/normalize-tag';
 import { buildPaginationMeta } from '../common/utils/pagination';
 import { PrismaService } from '../prisma/prisma.service';
-import { CancelEventDto } from './dto/cancel-event.dto';
 import { CreateEventDto } from './dto/create-event.dto';
 import { EventSort, QueryEventsDto } from './dto/query-events.dto';
 import { NewTagInputDto } from './dto/new-tag-input.dto';
@@ -66,9 +66,9 @@ type EventDetailPayload = Prisma.EventGetPayload<{ include: typeof EVENT_DETAIL_
 export class EventsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(query: QueryEventsDto) {
+  async findAll(query: QueryEventsDto, currentUser?: AuthenticatedUser) {
     const { page, limit } = query;
-    const where = this.buildWhere(query);
+    const where = this.buildWhere(query, currentUser);
 
     const [items, total] = await this.prisma.$transaction([
       this.prisma.event.findMany({
@@ -87,31 +87,41 @@ export class EventsService {
     };
   }
 
-  async findOne(id: string) {
-    const event = await this.prisma.event.findUnique({
-      where: { id },
-      include: EVENT_DETAIL_INCLUDE,
-    });
+  async findOne(id: string, currentUser?: AuthenticatedUser) {
+    const event = await this.getEventDetailOrThrow(id);
 
-    if (!event) {
+    // PRIVATE events are visible only to their creator. Use 404 (not 403) so we
+    // never reveal that a PRIVATE event the caller cannot access exists.
+    if (event.visibility === EventVisibility.PRIVATE && event.creatorId !== currentUser?.id) {
       throw new NotFoundException(`Event ${id} not found`);
     }
 
     return this.formatEventDetail(event);
   }
 
-  async create(dto: CreateEventDto) {
+  /** Fetches the full event detail payload or throws 404. No visibility check. */
+  private async getEventDetailOrThrow(id: string): Promise<EventDetailPayload> {
+    const event = await this.prisma.event.findUnique({
+      where: { id },
+      include: EVENT_DETAIL_INCLUDE,
+    });
+    if (!event) {
+      throw new NotFoundException(`Event ${id} not found`);
+    }
+    return event;
+  }
+
+  async create(currentUserId: string, dto: CreateEventDto) {
     this.assertCoordinatePair(dto.latitude, dto.longitude);
     const startTime = this.parseStartTime(dto.startTime);
     const endTime = this.parseEndTime(dto.endTime ?? null, startTime);
-    await this.ensureCreatorExists(dto.creatorId);
 
     const createdId = await this.prisma.$transaction(async (tx) => {
       const tagIds = await this.resolveEventTags(tx, dto.tagIds ?? [], dto.newTags ?? []);
 
       const event = await tx.event.create({
         data: {
-          creatorId: dto.creatorId,
+          creatorId: currentUserId,
           title: dto.title.trim(),
           description: dto.description ?? null,
           locationName: dto.locationName.trim(),
@@ -123,7 +133,7 @@ export class EventsService {
           ...(dto.visibility ? { visibility: dto.visibility } : {}),
           // The creator is automatically enrolled as a JOINED participant.
           participants: {
-            create: { userId: dto.creatorId, status: ParticipationStatus.JOINED },
+            create: { userId: currentUserId, status: ParticipationStatus.JOINED },
           },
           ...(tagIds.length
             ? { tags: { create: tagIds.map((tagId) => ({ tag: { connect: { id: tagId } } })) } }
@@ -142,10 +152,11 @@ export class EventsService {
       return event.id;
     });
 
-    return this.findOne(createdId);
+    // The creator may always see their own new event (including PRIVATE ones).
+    return this.formatEventDetail(await this.getEventDetailOrThrow(createdId));
   }
 
-  async update(id: string, dto: UpdateEventDto) {
+  async update(id: string, currentUserId: string, dto: UpdateEventDto) {
     const event = await this.prisma.event.findUnique({
       where: { id },
       select: {
@@ -161,7 +172,7 @@ export class EventsService {
     if (!event) {
       throw new NotFoundException(`Event ${id} not found`);
     }
-    this.ensureOwnership(event.creatorId, dto.creatorId);
+    this.ensureOwnership(event.creatorId, currentUserId);
 
     if (event.status === EventStatus.CANCELLED || event.status === EventStatus.COMPLETED) {
       throw new BadRequestException(
@@ -214,10 +225,10 @@ export class EventsService {
       }
     });
 
-    return this.findOne(id);
+    return this.formatEventDetail(await this.getEventDetailOrThrow(id));
   }
 
-  async cancel(id: string, dto: CancelEventDto) {
+  async cancel(id: string, currentUserId: string) {
     const event = await this.prisma.event.findUnique({
       where: { id },
       select: { id: true, creatorId: true, status: true },
@@ -226,7 +237,7 @@ export class EventsService {
     if (!event) {
       throw new NotFoundException(`Event ${id} not found`);
     }
-    this.ensureOwnership(event.creatorId, dto.creatorId);
+    this.ensureOwnership(event.creatorId, currentUserId);
 
     if (event.status === EventStatus.COMPLETED) {
       throw new BadRequestException('Cannot cancel a completed event');
@@ -237,14 +248,14 @@ export class EventsService {
       data: { status: EventStatus.CANCELLED },
     });
 
-    return this.findOne(id);
+    return this.formatEventDetail(await this.getEventDetailOrThrow(id));
   }
 
   // --------------------------------------------------------------------------
   // Helpers
   // --------------------------------------------------------------------------
 
-  private buildWhere(query: QueryEventsDto): Prisma.EventWhereInput {
+  private buildWhere(query: QueryEventsDto, currentUser?: AuthenticatedUser): Prisma.EventWhereInput {
     const { search, university, tag, category, status, visibility, creatorId, from, to } = query;
     const where: Prisma.EventWhereInput = {};
 
@@ -269,6 +280,12 @@ export class EventsService {
     }
 
     const and: Prisma.EventWhereInput[] = [];
+
+    // Visibility access control: anonymous callers see only PUBLIC events;
+    // authenticated callers also see their own PRIVATE events. Pushed into AND
+    // so it never collides with the optional search OR set above.
+    and.push(this.visibilityAccessWhere(currentUser));
+
     if (tag) {
       const normalized = normalizeTagName(tag);
       const tagOr: Prisma.TagWhereInput[] = [{ name: { equals: tag, mode: 'insensitive' } }];
@@ -296,6 +313,19 @@ export class EventsService {
     }
 
     return where;
+  }
+
+  /** PUBLIC events are visible to everyone; PRIVATE only to their creator. */
+  private visibilityAccessWhere(currentUser?: AuthenticatedUser): Prisma.EventWhereInput {
+    if (!currentUser) {
+      return { visibility: EventVisibility.PUBLIC };
+    }
+    return {
+      OR: [
+        { visibility: EventVisibility.PUBLIC },
+        { visibility: EventVisibility.PRIVATE, creatorId: currentUser.id },
+      ],
+    };
   }
 
   private resolveOrder(
@@ -412,16 +442,6 @@ export class EventsService {
     }
 
     return [...resolved];
-  }
-
-  private async ensureCreatorExists(creatorId: string): Promise<void> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: creatorId },
-      select: { id: true },
-    });
-    if (!user) {
-      throw new BadRequestException(`creatorId ${creatorId} does not reference an existing user`);
-    }
   }
 
   private ensureOwnership(eventCreatorId: string, requesterId: string): void {

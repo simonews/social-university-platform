@@ -23,12 +23,9 @@ import { NewTagInputDto } from './new-tag-input.dto';
 /**
  * All content fields optional. Nullable fields (`description`, `endTime`,
  * `maxParticipants`, `latitude`, `longitude`) accept `null` to clear them.
- * `creatorId` is TEMPORARY and used only to verify ownership until auth exists.
+ * Ownership is taken from the authenticated user, never from the body.
  */
 export class UpdateEventDto {
-  @IsUUID()
-  creatorId!: string;
-
   @IsOptional()
   @IsString()
   @MinLength(3)

@@ -4,13 +4,14 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 5: Authentication.** JWT auth is live: register, login
-> (bcrypt-hashed passwords), `GET /auth/me`, a reusable `JwtAuthGuard` +
-> `@CurrentUser()` decorator, and authenticated self routes (`PATCH /users/me`,
-> `GET`/`PUT /users/me/interests`). The unsafe dev `PATCH /users/:id` and
-> `PUT /users/:id/interests` were removed. Events still take a **temporary
-> `creatorId`** in the body (to be replaced by the authenticated user in a later
-> phase). OAuth, refresh tokens, password reset, roles, and frontend integration
+> **Status — Phase 6: Authenticated Events.** Event create/update/cancel are now
+> protected by `JwtAuthGuard` and take the creator/owner from `@CurrentUser()` —
+> the temporary `creatorId` body field is **gone**. `GET` event routes stay
+> public but are optionally authenticated: a valid token also surfaces the
+> caller's own PRIVATE events, and a PRIVATE event is a 404 to anyone but its
+> creator. Built on Phase 5 JWT auth (register, login, `GET /auth/me`,
+> `JwtAuthGuard` + `@CurrentUser()`, self routes). OAuth, refresh tokens,
+> password reset, roles, participation (join/leave), and frontend integration
 > are not implemented yet.
 
 ## Tech stack
@@ -412,17 +413,19 @@ curl -X POST http://localhost:3001/api/tags \
 
 ### Events
 
-> **Temporary:** event create/update/cancel take a `creatorId` in the body. This
-> is a stand-in for the authenticated user and will be removed once auth lands
-> (`creatorId` will come from the JWT, and ownership checks will use it).
+> **Auth:** `POST`, `PATCH /:id`, and `PATCH /:id/cancel` require a Bearer token;
+> the creator/owner is taken from the token (no `creatorId` in the body — sending
+> one is rejected). `GET` routes are public but optionally authenticated:
+> unauthenticated callers see only PUBLIC events; a valid token also reveals the
+> caller's own PRIVATE events. A PRIVATE event is **404** to anyone but its creator.
 
 | Method & path | Description |
 | --- | --- |
 | `GET /api/events` | Paginated events. Query: `page`, `limit`, `search` (title/description/locationName), `university` (creator's), `tag` (name or normalizedName), `category`, `status`, `visibility`, `creatorId`, `from`, `to` (ISO), `sort` = `upcoming` \| `recent` \| `popular`. **Default:** ACTIVE events starting in the future, sorted `upcoming`. Each row includes creator summary, tags, `participantsCount` and `availableSpots` (null when unlimited). No participant list. |
-| `GET /api/events/:id` | Full detail + a participants preview (max 10, only JOINED/ATTENDED, public fields, no emails). |
-| `POST /api/events` | Create an event. Resolves `tagIds` + `newTags` (get-or-create, deduplicated), links them, bumps each attached tag's `usageCount` by 1, and enrolls the creator as a JOINED participant — all in one transaction. |
-| `PATCH /api/events/:id` | Update (creator only). Rejects CANCELLED/COMPLETED events. Validates dates; rejects lowering `maxParticipants` below the current participant count. If tags are provided, replaces them transactionally and adjusts `usageCount` (+1 added / −1 removed, clamped at 0). |
-| `PATCH /api/events/:id/cancel` | Set status to CANCELLED (creator only; cannot cancel a COMPLETED event). The event is not deleted. |
+| `GET /api/events/:id` | Full detail + a participants preview (max 10, only JOINED/ATTENDED, public fields, no emails). PRIVATE events return 404 unless the caller is the creator (send a Bearer token). |
+| `POST /api/events` | **Protected.** Create an event; the creator is the authenticated user. Resolves `tagIds` + `newTags` (get-or-create, deduplicated), links them, bumps each attached tag's `usageCount` by 1, and enrolls the creator as a JOINED participant — all in one transaction. |
+| `PATCH /api/events/:id` | **Protected, creator only.** Rejects CANCELLED/COMPLETED events. Validates dates; rejects lowering `maxParticipants` below the current participant count. If tags are provided, replaces them transactionally and adjusts `usageCount` (+1 added / −1 removed, clamped at 0). |
+| `PATCH /api/events/:id/cancel` | **Protected, creator only.** Set status to CANCELLED (cannot cancel a COMPLETED event); empty body. The event is not deleted. |
 
 The default time window applies only when no `from`/`to` and no explicit
 `status` are given; passing a `status` (e.g. `COMPLETED`) drops the future-only
@@ -437,11 +440,11 @@ curl "http://localhost:3001/api/events"
 # filtered: sport events tagged "calcetto", upcoming
 curl "http://localhost:3001/api/events?category=SPORT&tag=calcetto&sort=upcoming"
 
-# create (creatorId is temporary)
+# create (Bearer token required; no creatorId — it comes from the token)
 curl -X POST http://localhost:3001/api/events \
+  -H "Authorization: Bearer <accessToken>" \
   -H "Content-Type: application/json" \
   -d '{
-    "creatorId": "<user-uuid>",
     "title": "Studio Analisi 2",
     "description": "Sessione pre-esame",
     "locationName": "Biblioteca Centrale",
@@ -453,15 +456,18 @@ curl -X POST http://localhost:3001/api/events \
     "newTags": [{ "name": "Ripasso", "category": "STUDY" }]
   }'
 
-# update
+# update (creator only)
 curl -X PATCH http://localhost:3001/api/events/<event-uuid> \
+  -H "Authorization: Bearer <accessToken>" \
   -H "Content-Type: application/json" \
-  -d '{"creatorId":"<user-uuid>","maxParticipants":10}'
+  -d '{"maxParticipants":10}'
 
-# cancel
+# cancel (creator only; empty body)
 curl -X PATCH http://localhost:3001/api/events/<event-uuid>/cancel \
-  -H "Content-Type: application/json" \
-  -d '{"creatorId":"<user-uuid>"}'
+  -H "Authorization: Bearer <accessToken>"
+
+# list including your own PRIVATE events (send the token on the public GET)
+curl "http://localhost:3001/api/events" -H "Authorization: Bearer <accessToken>"
 ```
 
 **`usageCount` behavior:** a tag's `usageCount` is incremented when it is

@@ -7,6 +7,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 
 import { AuthenticatedUser, JwtPayload } from '../types/authenticated-user';
+import { extractBearerToken } from './extract-bearer-token';
 
 interface RequestWithAuth {
   headers: { authorization?: string };
@@ -14,7 +15,7 @@ interface RequestWithAuth {
 }
 
 /**
- * Verifies the Bearer token and attaches a minimal AuthenticatedUser to the
+ * Requires a valid Bearer token and attaches a minimal AuthenticatedUser to the
  * request. Transport-agnostic (no Express types). JWT verification is the only
  * place tokens are validated, keeping auth logic isolated in this module.
  */
@@ -24,7 +25,7 @@ export class JwtAuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<RequestWithAuth>();
-    const token = this.extractToken(request.headers.authorization);
+    const token = extractBearerToken(request.headers.authorization);
 
     if (!token) {
       throw new UnauthorizedException('Missing or malformed Authorization header');
@@ -37,13 +38,5 @@ export class JwtAuthGuard implements CanActivate {
     } catch {
       throw new UnauthorizedException('Invalid or expired token');
     }
-  }
-
-  private extractToken(header?: string): string | undefined {
-    if (!header) {
-      return undefined;
-    }
-    const [scheme, token] = header.split(' ');
-    return scheme === 'Bearer' && token ? token : undefined;
   }
 }
