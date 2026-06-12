@@ -13,6 +13,8 @@ import {
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AuthenticatedUser } from '../auth/types/authenticated-user';
+import { MyParticipationsQueryDto } from '../participation/dto/my-participations-query.dto';
+import { ParticipationService } from '../participation/participation.service';
 import { QueryUsersDto } from './dto/query-users.dto';
 import { ReplaceInterestsDto } from './dto/replace-interests.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -20,7 +22,10 @@ import { UsersService } from './users.service';
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly participationService: ParticipationService,
+  ) {}
 
   @Get()
   findMany(@Query() query: QueryUsersDto) {
@@ -46,6 +51,15 @@ export class UsersController {
   @Put('me/interests')
   replaceMyInterests(@CurrentUser() user: AuthenticatedUser, @Body() dto: ReplaceInterestsDto) {
     return this.usersService.replaceInterests(user.id, dto.tagIds);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('me/participations')
+  getMyParticipations(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: MyParticipationsQueryDto,
+  ) {
+    return this.participationService.listMyParticipations(user.id, query);
   }
 
   // ---- Public routes ----
