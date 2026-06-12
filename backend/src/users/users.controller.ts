@@ -15,6 +15,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AuthenticatedUser } from '../auth/types/authenticated-user';
 import { MyParticipationsQueryDto } from '../participation/dto/my-participations-query.dto';
 import { ParticipationService } from '../participation/participation.service';
+import { ReliabilityHistoryQueryDto } from '../reliability/dto/reliability-history-query.dto';
+import { ReliabilityService } from '../reliability/reliability.service';
 import { QueryUsersDto } from './dto/query-users.dto';
 import { ReplaceInterestsDto } from './dto/replace-interests.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -25,6 +27,7 @@ export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly participationService: ParticipationService,
+    private readonly reliabilityService: ReliabilityService,
   ) {}
 
   @Get()
@@ -62,6 +65,21 @@ export class UsersController {
     return this.participationService.listMyParticipations(user.id, query);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Get('me/reliability')
+  getMyReliability(@CurrentUser() user: AuthenticatedUser) {
+    return this.reliabilityService.getMyReliability(user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('me/reliability/history')
+  getMyReliabilityHistory(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: ReliabilityHistoryQueryDto,
+  ) {
+    return this.reliabilityService.getMyReliabilityHistory(user.id, query);
+  }
+
   // ---- Public routes ----
 
   @Get(':id')
@@ -72,5 +90,10 @@ export class UsersController {
   @Get(':id/interests')
   getInterests(@Param('id', ParseUUIDPipe) id: string) {
     return this.usersService.getInterests(id);
+  }
+
+  @Get(':id/reliability')
+  getReliability(@Param('id', ParseUUIDPipe) id: string) {
+    return this.reliabilityService.getUserReliability(id);
   }
 }
