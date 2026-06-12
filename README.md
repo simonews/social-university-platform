@@ -4,16 +4,16 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 7: Event Participation.** Authenticated users can now join
-> and leave events, with automatic waitlisting when an event is full and
-> automatic promotion of the earliest waitlisted user when a spot frees up. Two
-> listings are added: an event's participants (public / optional-auth) and the
-> caller's own participations — "My Events" (protected). `userId` always comes
-> from `@CurrentUser()`, never the request body, and join/leave run in
-> Serializable transactions to prevent overbooking. Built on Phase 6
-> authenticated Events and Phase 5 JWT auth. Reliability scoring,
-> attendance/check-in, notifications, chat, payments, and frontend integration
-> are not implemented yet.
+> **Status — Phase 8: Reliability & Attendance.** Event creators can now confirm
+> attendance after an event ends: participants are marked `ATTENDED` or
+> `NO_SHOW` (bulk or one-by-one), which writes a `ReliabilityHistory` entry and
+> adjusts the user's `reliabilityScore` (ATTENDED +1, NO_SHOW −5, clamped to
+> 0–100) — all in one all-or-nothing transaction. Reliability is readable per
+> user, for the authenticated user, and as a paginated history; creators get an
+> attendance summary grouped by status. `reliabilityScore` is never changed
+> without a history record. Built on Phase 7 participation. Cancellation-based
+> scoring, organizer bonuses, manual adjustments, QR/geo check-in, notifications,
+> chat, payments, roles, and frontend integration are not implemented yet.
 
 ## Tech stack
 
@@ -532,6 +532,79 @@ prevent overbooking the last seat. Under contention a transaction can abort with
 a serialization error (Prisma `P2034`); the API surfaces this as **409** with a
 retry hint rather than retrying automatically. Automatic retry/backoff is left as
 a future improvement.
+
+### Reliability & attendance
+
+> **Auth:** the two attendance `POST` routes and the attendance summary are
+> **creator-only** (Bearer token; a non-creator gets **403**). `GET
+> /api/users/:id/reliability` is public; `GET /api/users/me/reliability` and the
+> history route are protected. Both attendance `POST` routes return HTTP **200**.
+
+**Scoring (MVP).** Confirming attendance writes a `ReliabilityHistory` row and
+moves the user's `reliabilityScore`:
+
+| Outcome | Action recorded | Delta |
+| --- | --- | --- |
+| `ATTENDED` | `ATTENDED_EVENT` | **+1** |
+| `NO_SHOW` | `NO_SHOW` | **−5** |
+
+`reliabilityScore` starts at 100 and is **clamped to the range 0–100**: attending
+never pushes a user above 100, and no-shows never drop a user below 0. Because of
+clamping, the stored score is not always equal to `100 + Σ(scoreDelta)` — the
+history records the nominal action value while the score itself is bounded.
+`reliabilityScore` is never updated without a matching history entry, and a bulk
+confirmation is **all-or-nothing**: if any user is not a participant or not
+`JOINED`, the whole request fails and nothing changes.
+
+**Attendance window.** A creator can confirm attendance only **after** the event
+has finished: after `endTime` when it is set, otherwise after `startTime`.
+Confirming earlier returns **409**. Only `JOINED` participants are eligible;
+`WAITLISTED`, `CANCELLED`, already-`ATTENDED` and already-`NO_SHOW` participants
+cannot be (re)marked.
+
+| Method & path | Description |
+| --- | --- |
+| `POST /api/events/:id/attendance` | **Creator only.** Bulk confirmation. Body `{ attendedUserIds: string[], noShowUserIds: string[] }` (each optional, but at least one must be non-empty; a user may not appear twice). Marks the listed `JOINED` participants `ATTENDED`/`NO_SHOW`, writes history, updates scores — one transaction. Returns `{ event:{id,title}, markedAttended, markedNoShow, participants, updatedReliability }`. |
+| `POST /api/events/:eventId/participants/:userId/attendance` | **Creator only.** Single-participant version. Body `{ "status": "ATTENDED" }` or `{ "status": "NO_SHOW" }`. Same rules as bulk. Returns `{ event:{id,title}, participant, reliability }`. |
+| `GET /api/events/:id/attendance/summary` | **Creator only.** Event summary plus participants grouped by status: `JOINED`, `ATTENDED`, `NO_SHOW`, `CANCELLED`, `WAITLISTED` (each entry is the public user summary + `joinedAt`). Helps the creator manage attendance. |
+| `GET /api/users/:id/reliability` | Public. `{ user (public, no email), reliabilityScore, totalEventsEvaluated, attendedCount, noShowCount, lastHistoryEntries (≤10) }`. `totalEventsEvaluated = attendedCount + noShowCount`. |
+| `GET /api/users/me/reliability` | **Protected.** Same shape as above for the authenticated user. |
+| `GET /api/users/me/reliability/history` | **Protected.** Paginated history. Query: `page`, `limit`, `action` (`ReliabilityAction` filter). Each item: `{ id, action, scoreDelta, reason, createdAt, event }` (`event` is a light summary, or null if the event was deleted). |
+
+Errors: event not found / user not found → **404**; caller is not the creator →
+**403**; event `CANCELLED` → **409**; attendance window not open → **409**; a
+listed user is not a participant → **400**; a participant is not `JOINED`
+(ineligible) → **409**; a user listed in both arrays (or twice) → **400**.
+
+Examples:
+
+```bash
+TOKEN="<creator-accessToken>"
+
+# bulk: two attended, one no-show (after the event has ended)
+curl -X POST "http://localhost:3001/api/events/<event-uuid>/attendance" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"attendedUserIds":["<uuid-1>","<uuid-2>"],"noShowUserIds":["<uuid-3>"]}'
+
+# single participant
+curl -X POST "http://localhost:3001/api/events/<event-uuid>/participants/<user-uuid>/attendance" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"status":"NO_SHOW"}'
+
+# creator's attendance summary (grouped by status)
+curl "http://localhost:3001/api/events/<event-uuid>/attendance/summary" \
+  -H "Authorization: Bearer $TOKEN"
+
+# public reliability of a user
+curl "http://localhost:3001/api/users/<user-uuid>/reliability"
+
+# my reliability + history (filter by action)
+curl "http://localhost:3001/api/users/me/reliability" -H "Authorization: Bearer $TOKEN"
+curl "http://localhost:3001/api/users/me/reliability/history?action=NO_SHOW&page=1&limit=20" \
+  -H "Authorization: Bearer $TOKEN"
+```
 
 ### Tag normalization
 

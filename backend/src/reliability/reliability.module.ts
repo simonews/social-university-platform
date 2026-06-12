@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 
-import { ReliabilityController } from './reliability.controller';
+import { AuthModule } from '../auth/auth.module';
+import { AttendanceController } from './attendance.controller';
 import { ReliabilityService } from './reliability.service';
 
 @Module({
-  controllers: [ReliabilityController],
+  imports: [AuthModule],
+  controllers: [AttendanceController],
   providers: [ReliabilityService],
   exports: [ReliabilityService],
 })
