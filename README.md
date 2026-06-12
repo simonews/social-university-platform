@@ -4,14 +4,15 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 6: Authenticated Events.** Event create/update/cancel are now
-> protected by `JwtAuthGuard` and take the creator/owner from `@CurrentUser()` —
-> the temporary `creatorId` body field is **gone**. `GET` event routes stay
-> public but are optionally authenticated: a valid token also surfaces the
-> caller's own PRIVATE events, and a PRIVATE event is a 404 to anyone but its
-> creator. Built on Phase 5 JWT auth (register, login, `GET /auth/me`,
-> `JwtAuthGuard` + `@CurrentUser()`, self routes). OAuth, refresh tokens,
-> password reset, roles, participation (join/leave), and frontend integration
+> **Status — Phase 7: Event Participation.** Authenticated users can now join
+> and leave events, with automatic waitlisting when an event is full and
+> automatic promotion of the earliest waitlisted user when a spot frees up. Two
+> listings are added: an event's participants (public / optional-auth) and the
+> caller's own participations — "My Events" (protected). `userId` always comes
+> from `@CurrentUser()`, never the request body, and join/leave run in
+> Serializable transactions to prevent overbooking. Built on Phase 6
+> authenticated Events and Phase 5 JWT auth. Reliability scoring,
+> attendance/check-in, notifications, chat, payments, and frontend integration
 > are not implemented yet.
 
 ## Tech stack
@@ -476,6 +477,61 @@ update. Adding/removing user *interests* (Phase 3) still does not touch
 `usageCount`; full reconciliation of the counter across events and interests is
 deferred. `GET /api/tags/:id` exposes both the stored `usageCount` and the live
 `eventsCount`/`interestedUsersCount`, so any drift is visible.
+
+### Participation
+
+> **Auth:** `POST /:id/join` and `POST /:id/leave` require a Bearer token and act
+> on the authenticated user (no `userId` in the body). `GET /:id/participants` is
+> public but optionally authenticated; `GET /api/users/me/participations` is
+> protected. Both `POST` routes return HTTP **200**.
+
+| Method & path | Description |
+| --- | --- |
+| `POST /api/events/:id/join` | **Protected.** Join as the authenticated user. The event must exist, be `ACTIVE`, and start in the future. If a spot is free (or capacity is unlimited) the user becomes `JOINED`; if full, `WAITLISTED`. A previously `CANCELLED` participation is reactivated (status recomputed from capacity, `joinedAt` reset). Already `JOINED`/`WAITLISTED` → **409**; `ATTENDED`/`NO_SHOW` (historical) → **409**. Capacity is enforced inside a Serializable transaction. Returns `{ status, participation, event, participantsCount, availableSpots, waitlistPosition }` (`waitlistPosition` is null unless `WAITLISTED`). |
+| `POST /api/events/:id/leave` | **Protected.** Cancel the caller's participation (the row is kept, status → `CANCELLED`). The event must be `ACTIVE` and in the future. If the user was `JOINED`, the earliest `WAITLISTED` user is promoted to `JOINED` **in the same transaction**. Leaving while `WAITLISTED` promotes no one. Already `CANCELLED` → **409**; `ATTENDED`/`NO_SHOW` → **409**; no participation → **404**. Returns `{ status, participation, promotedUser, event, participantsCount, availableSpots }` (`promotedUser` is null when nobody was promoted). |
+| `GET /api/events/:id/participants` | Public, optionally authenticated. Paginated participants. Query: `status` = `JOINED` \| `WAITLISTED` \| `ATTENDED` \| `NO_SHOW`, `page`, `limit`. **Default** (no `status`) returns only `JOINED` and `ATTENDED`, ordered by `joinedAt` ascending. Each item is `{ user (public fields, no email), status, joinedAt }`. A PRIVATE event is **404** to anyone but its creator. |
+| `GET /api/users/me/participations` | **Protected.** The caller's own participations ("My Events"). Query: `status`, `page`, `limit`, `upcoming` (boolean). `upcoming=true` keeps only events starting now or later, `upcoming=false` only past events, omitted = all. Ordered by event `startTime` ascending. Each item is `{ id, status, joinedAt, event }`, where `event` is a summary with `id`, `title`, `locationName`, `startTime`, `endTime`, `visibility`, `status`, `tags`, and `creator` summary. |
+
+**Capacity rule.** A spot is occupied by `JOINED` **or** `ATTENDED` participants
+(same definition as the Events module). `availableSpots = maxParticipants −
+occupancy` (never negative), or `null` when the event has no participant cap.
+
+**Waitlist & promotion.** When an event is full, joiners are `WAITLISTED`.
+`waitlistPosition` is 1-based among `WAITLISTED` participants ordered by
+`joinedAt` ascending. When a `JOINED` user leaves, the single earliest
+`WAITLISTED` participant is promoted to `JOINED` within the same transaction, so
+occupancy never exceeds capacity and no manual reconciliation is needed.
+
+Examples:
+
+```bash
+# log in first and capture the token (see Authentication above)
+TOKEN="<accessToken>"
+
+# join an event (200; JOINED or WAITLISTED depending on capacity)
+curl -X POST "http://localhost:3001/api/events/<event-uuid>/join" \
+  -H "Authorization: Bearer $TOKEN"
+
+# leave an event (200; promotes the next waitlisted user if you were JOINED)
+curl -X POST "http://localhost:3001/api/events/<event-uuid>/leave" \
+  -H "Authorization: Bearer $TOKEN"
+
+# public participants list (default: JOINED + ATTENDED)
+curl "http://localhost:3001/api/events/<event-uuid>/participants"
+
+# only the waitlist
+curl "http://localhost:3001/api/events/<event-uuid>/participants?status=WAITLISTED&page=1&limit=20"
+
+# my upcoming participations ("My Events")
+curl "http://localhost:3001/api/users/me/participations?upcoming=true" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+**Concurrency note.** `join`/`leave` use PostgreSQL **Serializable** isolation to
+prevent overbooking the last seat. Under contention a transaction can abort with
+a serialization error (Prisma `P2034`); the API surfaces this as **409** with a
+retry hint rather than retrying automatically. Automatic retry/backoff is left as
+a future improvement.
 
 ### Tag normalization
 
