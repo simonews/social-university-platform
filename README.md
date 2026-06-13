@@ -4,16 +4,19 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 8: Reliability & Attendance.** Event creators can now confirm
-> attendance after an event ends: participants are marked `ATTENDED` or
-> `NO_SHOW` (bulk or one-by-one), which writes a `ReliabilityHistory` entry and
-> adjusts the user's `reliabilityScore` (ATTENDED +1, NO_SHOW −5, clamped to
-> 0–100) — all in one all-or-nothing transaction. Reliability is readable per
-> user, for the authenticated user, and as a paginated history; creators get an
-> attendance summary grouped by status. `reliabilityScore` is never changed
-> without a history record. Built on Phase 7 participation. Cancellation-based
-> scoring, organizer bonuses, manual adjustments, QR/geo check-in, notifications,
-> chat, payments, roles, and frontend integration are not implemented yet.
+> **Status — Phase 9: Backend hardening, tests & consistency.** The backend MVP
+> (auth, users, tags, events, participation, reliability/attendance — Phases
+> 1–8) is now covered by a Jest test suite plus a code-quality/consistency pass.
+> No new product features were added in this phase. Tests focus on the critical
+> business rules: tag normalization; password/login validation (generic login
+> error, no `passwordHash` leakage); event validation (future-only start time,
+> `endTime` ordering, coordinate pairing, capacity vs occupancy, `creatorId`
+> rejected from the body); participation (join → `JOINED`, full → `WAITLISTED`,
+> leaving promotes the next waitlisted user); and reliability (creator-only,
+> post-event window, ATTENDED +1 / NO_SHOW −5 clamped to 0–100, all-or-nothing).
+> Cancellation-based scoring, organizer bonuses, manual adjustments, QR/geo
+> check-in, notifications, chat, payments, roles, and frontend integration are
+> still not implemented.
 
 ## Tech stack
 
@@ -232,6 +235,51 @@ npm run dev
 | `npm run prisma:migrate` | Create/apply a dev migration |
 | `npm run prisma:seed` | Reset and seed the database with mock data |
 | `npm run prisma:studio` | Open Prisma Studio |
+| `npm test` | Run the Jest unit/service test suite |
+| `npm run test:watch` | Run Jest in watch mode |
+| `npm run test:cov` | Run Jest with a coverage report |
+| `npm run test:normalize` | Standalone tag-normalization check (no Jest needed) |
+
+## Testing
+
+The backend uses **Jest** (via `ts-jest`) for unit and service-level tests. Run
+them from `backend/`:
+
+```bash
+cd backend
+npm install      # first time only (postinstall also generates the Prisma client)
+npm test         # run the suite
+npm run test:cov # with a coverage report
+```
+
+Tests transpile in `isolatedModules` mode for speed, so **`npm run build` remains
+the type-check gate** — run it alongside the tests in CI.
+
+**Strategy.** The suite targets the critical business logic rather than aiming for
+exhaustive coverage:
+
+- **Pure unit tests** for framework-free utilities — `normalizeTagName` and the
+  pagination helper.
+- **DTO / validation tests** that drive `class-validator` and the Nest
+  `ValidationPipe` directly: password strength, and that unknown body fields such
+  as `creatorId` (events) or `userId` (participation) are rejected.
+- **Service tests** that instantiate a service with a mocked `PrismaService`
+  (`test/prisma-mock.ts`). The mock implements both `$transaction` forms the code
+  uses (interactive `fn(tx)` and batch `[…]`), so join / waitlist / promotion and
+  the all-or-nothing attendance transaction are exercised without a database.
+
+Spec files live next to the code they cover (`*.spec.ts`) and are excluded from
+the production build via `tsconfig.build.json`.
+
+**Testing attendance without a past event.** Event creation deliberately rejects
+a `startTime` in the past (`POST /api/events` → **400**), while confirming
+attendance is only allowed **after** an event has ended — two rules that look
+like they conflict when testing by hand. They don't: the reliability service
+tests construct an already-ended event through the mocked Prisma client, so no
+past event is ever created via the public API. Against a real database, use a
+**seeded `COMPLETED` event** (see `prisma/seed.ts`) or create a near-future event
+and let its `startTime` pass before confirming — never relax the future-only
+validation just to make attendance testable.
 
 ## Database schema
 
@@ -613,7 +661,8 @@ deduplicated form stored in `Tag.normalizedName`: trim → lowercase → strip
 accents → keep only `[a-z0-9]`. So `"Analisi 2"`, `"ANALISI_2"` and
 `"Analisi-2!"` all collapse to `analisi2`, and creating any of them returns the
 same single tag. A name that normalizes to an empty string (only punctuation) is
-rejected with 400. Run `npm run test:normalize` to verify the rules.
+rejected with 400. Covered by Jest (`src/common/utils/normalize-tag.spec.ts`, run
+via `npm test`); `npm run test:normalize` keeps a dependency-free check as well.
 
 ## Design system
 
