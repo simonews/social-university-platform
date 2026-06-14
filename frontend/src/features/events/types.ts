@@ -102,3 +102,26 @@ export interface CreateEventRequest {
   tagIds?: string[];
   newTags?: CreateEventNewTagInput[];
 }
+
+/**
+ * Payload for PATCH /api/events/:id. All fields optional; nullable fields
+ * (description, endTime, maxParticipants, latitude, longitude) accept `null` to
+ * clear them. Never includes creatorId (ownership comes from the JWT).
+ */
+export interface UpdateEventRequest {
+  title?: string;
+  description?: string | null;
+  locationName?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  startTime?: string;
+  endTime?: string | null;
+  maxParticipants?: number | null;
+  visibility?: EventVisibility;
+  tagIds?: string[];
+  newTags?: CreateEventNewTagInput[];
+}
+
+/** PATCH /api/events/:id and PATCH /api/events/:id/cancel both return the detail. */
+export type UpdateEventResponse = EventDetail;
+export type CancelEventResponse = EventDetail;

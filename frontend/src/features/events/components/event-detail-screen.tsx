@@ -2,16 +2,17 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, Lock, MapPin } from "lucide-react";
+import { ArrowLeft, Ban, CalendarDays, Lock, MapPin, Pencil } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { TagPill } from "@/components/common/tag-pill";
 import { PageContainer } from "@/components/layout/page-container";
 import { formatEventWhen } from "@/lib/date-format";
-import { getEventById } from "@/services/events/events-api";
+import { cancelEvent, getEventById } from "@/services/events/events-api";
 import { ApiError } from "@/services/api-error";
 import { ParticipationPanel } from "@/features/participation/components/participation-panel";
+import { useAuth } from "@/features/auth/use-auth";
 import type { EventCreatorSummary, EventDetail, EventStatus } from "@/features/events/types";
 
 type DetailState =
@@ -86,6 +87,10 @@ export function EventDetailScreen({ eventId }: { eventId: string }) {
 }
 
 function EventDetailView({ event, onChanged }: { event: EventDetail; onChanged: () => void }) {
+  const { user } = useAuth();
+  const isCreator = user?.id === event.creator.id;
+  const isActive = event.status === "ACTIVE";
+
   return (
     <PageContainer className="flex flex-col gap-6">
       <Link
@@ -127,12 +132,26 @@ function EventDetailView({ event, onChanged }: { event: EventDetail; onChanged: 
         </CardContent>
       </Card>
 
-      <ParticipationPanel
-        eventId={event.id}
-        participantsCount={event.participantsCount}
-        availableSpots={event.availableSpots}
-        onChanged={onChanged}
-      />
+      {isCreator && isActive ? (
+        <CreatorActions eventId={event.id} onChanged={onChanged} />
+      ) : null}
+
+      {isActive ? (
+        <ParticipationPanel
+          eventId={event.id}
+          participantsCount={event.participantsCount}
+          availableSpots={event.availableSpots}
+          onChanged={onChanged}
+        />
+      ) : (
+        <p className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-muted-foreground">
+          {event.status === "CANCELLED"
+            ? "This event has been cancelled."
+            : event.status === "COMPLETED"
+              ? "This event has ended."
+              : "This event isn't open for participation."}
+        </p>
+      )}
 
       {event.description ? (
         <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
@@ -227,5 +246,80 @@ function DetailSkeleton() {
       <div className="h-28 w-full animate-pulse rounded-xl bg-elevated" />
       <div className="h-16 w-full animate-pulse rounded bg-elevated" />
     </PageContainer>
+  );
+}
+
+function CreatorActions({ eventId, onChanged }: { eventId: string; onChanged: () => void }) {
+  const { logout } = useAuth();
+  const [confirming, setConfirming] = React.useState(false);
+  const [cancelling, setCancelling] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  async function handleCancel() {
+    setError(null);
+    setCancelling(true);
+    try {
+      await cancelEvent(eventId);
+      // Refetch: the event becomes CANCELLED and this panel hides itself.
+      onChanged();
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.isUnauthorized) {
+        logout();
+        return;
+      }
+      setError(
+        caught instanceof ApiError ? caught.message : "Couldn't cancel the event. Please try again.",
+      );
+      setCancelling(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-3 p-5">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-sm font-medium text-foreground">Manage event</span>
+          <span className="text-xs text-muted-foreground">You&rsquo;re the organizer.</span>
+        </div>
+
+        {error ? (
+          <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
+
+        {confirming ? (
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-muted-foreground">
+              Cancel this event? Participants will see it as cancelled. This can&rsquo;t be undone.
+            </p>
+            <div className="flex gap-2">
+              <Button variant="destructive" className="flex-1" onClick={handleCancel} disabled={cancelling}>
+                {cancelling ? "Cancelling…" : "Yes, cancel"}
+              </Button>
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setConfirming(false)}
+                disabled={cancelling}
+              >
+                Keep event
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <Button asChild variant="outline" className="flex-1">
+              <Link href={`/events/${eventId}/edit`}>
+                <Pencil className="size-4" /> Edit
+              </Link>
+            </Button>
+            <Button variant="outline" className="flex-1" onClick={() => setConfirming(true)}>
+              <Ban className="size-4" /> Cancel event
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
