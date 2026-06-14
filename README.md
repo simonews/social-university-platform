@@ -4,17 +4,14 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 12: Frontend event participation.** Authenticated users can now
-> join and leave events from the event detail page. The detail page shows a
-> participation panel with the current status (not participating / JOINED /
-> WAITLISTED / ATTENDED / NO_SHOW), a Join or Leave button, the live participant
-> count and available spots, and a waitlist position when applicable; signed-out
-> users see a "Log in to join" CTA. Actions go through the backend
-> (`POST /api/events/:id/join` · `/leave`) and the event detail is refetched after
-> each action; participation status is inferred from
-> `GET /api/users/me/participations`. Event creation/editing, attendance,
-> reliability UI, notifications, chat and payments remain not implemented. The
-> backend MVP (Phases 1–9) is complete and tested.
+> **Status — Phase 13: My Events / profile participations.** Authenticated users
+> have a dedicated **/my-events** page listing the events they're involved in,
+> backed by `GET /api/users/me/participations`, with filter tabs (Upcoming, Past,
+> Joined, Waitlisted, Attended, No-show, Cancelled), each participation shown with
+> its status badge and a link to the event. The profile page links to it via a "My
+> events" card; signed-out users get a login/register CTA. Event creation/editing,
+> attendance, reliability UI, notifications, chat and payments remain not
+> implemented. The backend MVP (Phases 1–9) is complete and tested.
 
 ## Tech stack
 
@@ -285,6 +282,26 @@ page.
 **Limitation:** there is no per-event status endpoint, so the panel infers status
 by scanning the user's participations (first 100). Attendance management, event
 creation and editing are not part of this phase.
+
+## My Events (frontend)
+
+Phase 13 adds a dedicated page for the current user's participations.
+
+- **Page** (`/my-events`): lists the user's participations from
+  `GET /api/users/me/participations`. Signed-out users see a login/register CTA
+  (the protected endpoint is never called); signed-in users see filter tabs —
+  Upcoming, Past, Joined, Waitlisted, Attended, No-show, Cancelled — mapped to the
+  endpoint's `upcoming` / `status` params, with loading, error (retry) and empty
+  states.
+- **Cards:** each participation shows its status badge (Joined / Waitlisted /
+  Attended / No-show / Cancelled), the event title, date/time, location, creator,
+  tags, visibility, and the event status when not active; the whole card links to
+  the event detail page.
+- **Profile link:** the profile page has a "My events" card linking to /my-events.
+
+**Limitations:** Upcoming/Past are purely time-based, so a cancelled future event
+appears under Upcoming with a "Cancelled" badge. The list shows the first 50 per
+filter (no pagination UI yet).
 
 ## Available scripts
 

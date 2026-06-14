@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { LogOut } from "lucide-react";
+import { CalendarDays, ChevronRight, LogOut } from "lucide-react";
 
 import { PageContainer } from "@/components/layout/page-container";
 import { TagPill } from "@/components/common/tag-pill";
@@ -49,6 +49,23 @@ function ProfileSignedIn({ user, onLogout }: { user: AuthUser; onLogout: () => v
       {user.bio ? <p className="text-sm text-foreground/90">{user.bio}</p> : null}
 
       <ReliabilityCard score={user.reliabilityScore} />
+
+      <Link href="/my-events" className="block focus-visible:outline-none">
+        <Card className="transition-colors hover:border-primary/40">
+          <CardContent className="flex items-center justify-between gap-3 p-5">
+            <span className="inline-flex items-center gap-3">
+              <span className="flex size-9 items-center justify-center rounded-full bg-primary/15 text-accent">
+                <CalendarDays className="size-4" />
+              </span>
+              <span className="flex flex-col">
+                <span className="text-sm font-medium text-foreground">My events</span>
+                <span className="text-xs text-muted-foreground">Joined, waitlisted, attended</span>
+              </span>
+            </span>
+            <ChevronRight className="size-4 text-muted-foreground" />
+          </CardContent>
+        </Card>
+      </Link>
 
       {user.interests && user.interests.length > 0 ? (
         <section className="flex flex-col gap-3">
