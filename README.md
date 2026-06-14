@@ -4,15 +4,16 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 14: Frontend event creation.** The /events/create form is wired
-> to `POST /api/events`: authenticated users can publish an event (title, location,
-> start/end, capacity, visibility, tags) and are redirected to its detail page;
-> signed-out users see a login/register CTA. Tags use `GET /api/tags/search`
-> autocomplete, and any typed tag not found is sent inline via `newTags` (category
-> OTHER). Frontend validation mirrors the backend (title 3–80, location 2–120,
-> future start, end after start, capacity 1–500); coordinates are omitted. Event
-> editing/cancellation, attendance, reliability UI, notifications, chat and payments
-> remain not implemented. The backend MVP (Phases 1–9) is complete and tested.
+> **Status — Phase 15: Frontend event editing & cancellation.** Event creators can
+> now edit and cancel their own events from the detail page. A creator-only "Manage
+> event" panel offers **Edit** (a prefilled form at /events/:id/edit, wired to
+> `PATCH /api/events/:id`) and **Cancel** (an inline confirm wired to
+> `PATCH /api/events/:id/cancel`); after either, the detail refetches in place. The
+> create and edit forms share one EventForm component. Non-creators never see these
+> controls (and the backend stays the source of truth — 403/400/404 are surfaced).
+> Cancelled/ended events hide the join panel. Attendance, reliability UI,
+> notifications, chat and payments remain not implemented. The backend MVP (Phases
+> 1–9) is complete and tested.
 
 ## Tech stack
 
@@ -326,6 +327,33 @@ Phase 14 wires the /events/create form to the backend.
 
 **Limitation:** new tags always use category OTHER (no category picker). No
 coordinates/map, no image upload, no draft saving.
+
+## Event editing & cancellation (frontend)
+
+Phase 15 lets an event's creator edit or cancel it.
+
+- **Creator-only controls:** on the event detail page, when
+  `useAuth().user.id === event.creator.id` and the event is still active, a "Manage
+  event" panel shows **Edit** and **Cancel** (these are UI-only checks — the backend
+  authorizes every mutation and returns 403 otherwise).
+- **Edit** (`/events/:id/edit`): a protected page that loads the event, shows a
+  login CTA if signed out and a "not allowed" message if you aren't the creator, and
+  otherwise renders the create form prefilled with the event's data. Saving sends
+  `PATCH /api/events/:id` (all editable fields; emptied optional fields are cleared,
+  tags are replaced) and redirects back to the event. The create and edit forms
+  share a single `EventForm` component (fields, validation, tag autocomplete).
+- **Cancel:** an inline confirm; confirming sends `PATCH /api/events/:id/cancel`,
+  then the detail refetches and shows the event as cancelled. The event is never
+  deleted.
+- **After cancellation:** the join/leave panel is replaced by a "cancelled" note
+  (the backend rejects joining/leaving non-active events) and the creator controls
+  disappear. Errors are surfaced inline: 400 (e.g. can't edit/cancel a
+  cancelled/completed event), 403 (not the creator), 404 (not found), and a 401
+  clears the session.
+
+**Limitation:** editing requires a future start time (the backend rejects a past
+start), so editing an event after it has started needs the start moved forward. New
+tags still use category OTHER; no coordinates/map or image upload.
 
 ## Available scripts
 

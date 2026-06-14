@@ -3,6 +3,7 @@ import type {
   EventDetail,
   EventsListQuery,
   PaginatedEventsResponse,
+  UpdateEventRequest,
 } from "@/features/events/types";
 import { api, type ApiRequestOptions } from "@/services/api-client";
 
@@ -42,4 +43,14 @@ export function getEventById(id: string): Promise<EventDetail> {
 /** POST /api/events — create an event. Returns the created event detail. */
 export function createEvent(payload: CreateEventRequest): Promise<EventDetail> {
   return api.post<EventDetail>("/events", payload);
+}
+
+/** PATCH /api/events/:id — update an event (creator only). Returns the updated detail. */
+export function updateEvent(id: string, payload: UpdateEventRequest): Promise<EventDetail> {
+  return api.patch<EventDetail>(`/events/${id}`, payload);
+}
+
+/** PATCH /api/events/:id/cancel — cancel an event (creator only). Returns the detail. */
+export function cancelEvent(id: string): Promise<EventDetail> {
+  return api.patch<EventDetail>(`/events/${id}/cancel`);
 }
