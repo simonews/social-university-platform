@@ -81,3 +81,24 @@ export interface PaginatedEventsResponse {
   items: EventListItem[];
   pagination: PaginationMeta;
 }
+
+/** A tag created inline while creating an event (POST /api/events `newTags`). */
+export interface CreateEventNewTagInput {
+  name: string;
+  category?: TagCategory;
+}
+
+/** Payload for POST /api/events. Never includes creatorId (derived from the JWT). */
+export interface CreateEventRequest {
+  title: string;
+  description?: string;
+  locationName: string;
+  latitude?: number;
+  longitude?: number;
+  startTime: string;
+  endTime?: string;
+  maxParticipants?: number;
+  visibility?: EventVisibility;
+  tagIds?: string[];
+  newTags?: CreateEventNewTagInput[];
+}
