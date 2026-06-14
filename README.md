@@ -4,19 +4,15 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 9: Backend hardening, tests & consistency.** The backend MVP
-> (auth, users, tags, events, participation, reliability/attendance — Phases
-> 1–8) is now covered by a Jest test suite plus a code-quality/consistency pass.
-> No new product features were added in this phase. Tests focus on the critical
-> business rules: tag normalization; password/login validation (generic login
-> error, no `passwordHash` leakage); event validation (future-only start time,
-> `endTime` ordering, coordinate pairing, capacity vs occupancy, `creatorId`
-> rejected from the body); participation (join → `JOINED`, full → `WAITLISTED`,
-> leaving promotes the next waitlisted user); and reliability (creator-only,
-> post-event window, ATTENDED +1 / NO_SHOW −5 clamped to 0–100, all-or-nothing).
-> Cancellation-based scoring, organizer bonuses, manual adjustments, QR/geo
-> check-in, notifications, chat, payments, roles, and frontend integration are
-> still not implemented.
+> **Status — Phase 10: Frontend API layer & auth integration.** The first real
+> frontend integration: a typed API client (`src/services/api-client.ts`) that
+> attaches the bearer token, unwraps the `{ success, data }` envelope and throws a
+> typed `ApiError`; an auth context with localStorage token persistence and
+> `/auth/me` hydration; and connected **/login**, **/register** and **/profile**
+> pages built on the existing dark design system. The events feed, join/leave and
+> reliability UI are intentionally still mock/placeholder — only auth is wired to
+> the backend in this phase. The backend MVP (Phases 1–9) is complete and tested.
+> Notifications, chat, OAuth, refresh tokens, and payments are not implemented.
 
 ## Tech stack
 
@@ -208,6 +204,36 @@ npm run start:dev
 cd frontend
 npm run dev
 ```
+
+## Authentication (frontend)
+
+Phase 10 wires the frontend to the backend auth endpoints. The flow:
+
+1. **Login / register** (`/login`, `/register`) post to `/auth/login` or
+   `/auth/register`. On success the backend returns `{ user, accessToken }`.
+2. The **access token** is stored in `localStorage` and mirrored in memory; the
+   API client (`src/services/api-client.ts`) automatically attaches it as
+   `Authorization: Bearer <token>` on every request and unwraps the
+   `{ success, data }` envelope, throwing a typed `ApiError` on failure.
+3. The **auth context** (`src/features/auth/auth-context.tsx`) hydrates the
+   session on load by calling `/auth/me`; an expired/invalid token is cleared
+   automatically. It exposes `user`, `token`, `isAuthenticated`, `isLoading`,
+   `login()`, `register()`, `logout()` and `refreshMe()` via the `useAuth()` hook.
+4. **/profile** shows the authenticated user (display name, university/course,
+   reliability score, interests) with a logout button, or a sign-in CTA when
+   signed out. `RequireAuth` / `useRequireAuth` are available to protect future
+   pages.
+
+**Token storage limitation.** For the MVP the access token lives in
+`localStorage`, which is readable by any script on the page and therefore exposed
+to XSS. This is acceptable for development; a production build should move to
+httpOnly cookies (and likely short-lived access tokens plus refresh tokens).
+
+**Try it.** Start the backend (seeded) and the frontend, then log in with any
+seeded account — they all use the password **`Password123!`** (e.g. username
+`giuliarossi`). Ensure `NEXT_PUBLIC_API_URL` points at the backend
+(`http://localhost:3001/api`) and the backend `CORS_ORIGIN` allows
+`http://localhost:3000`.
 
 ## Available scripts
 
