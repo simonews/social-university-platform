@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, Lock, MapPin, Users } from "lucide-react";
+import { ArrowLeft, CalendarDays, Lock, MapPin } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { PageContainer } from "@/components/layout/page-container";
 import { formatEventWhen } from "@/lib/date-format";
 import { getEventById } from "@/services/events/events-api";
 import { ApiError } from "@/services/api-error";
+import { ParticipationPanel } from "@/features/participation/components/participation-panel";
 import type { EventCreatorSummary, EventDetail, EventStatus } from "@/features/events/types";
 
 type DetailState =
@@ -29,23 +30,36 @@ const STATUS_LABELS: Record<EventStatus, string> = {
 export function EventDetailScreen({ eventId }: { eventId: string }) {
   const [state, setState] = React.useState<DetailState>({ status: "loading" });
 
-  const load = React.useCallback(async () => {
-    setState({ status: "loading" });
-    try {
-      const event = await getEventById(eventId);
-      setState({ status: "ready", event });
-    } catch (caught) {
-      if (caught instanceof ApiError && caught.status === 404) {
-        setState({ status: "notfound" });
-      } else {
-        setState({ status: "error" });
+  const load = React.useCallback(
+    async (showLoading: boolean) => {
+      if (showLoading) {
+        setState({ status: "loading" });
       }
-    }
-  }, [eventId]);
+      try {
+        const event = await getEventById(eventId);
+        setState({ status: "ready", event });
+      } catch (caught) {
+        // Only replace the view with an error/not-found screen on the initial
+        // load; a silent refresh failure keeps the currently displayed event.
+        if (showLoading) {
+          if (caught instanceof ApiError && caught.status === 404) {
+            setState({ status: "notfound" });
+          } else {
+            setState({ status: "error" });
+          }
+        }
+      }
+    },
+    [eventId],
+  );
+
+  // Full (re)load shows the skeleton; refresh updates in place after an action.
+  const reload = React.useCallback(() => load(true), [load]);
+  const refresh = React.useCallback(() => load(false), [load]);
 
   React.useEffect(() => {
-    void load();
-  }, [load]);
+    void reload();
+  }, [reload]);
 
   if (state.status === "loading") {
     return <DetailSkeleton />;
@@ -63,17 +77,15 @@ export function EventDetailScreen({ eventId }: { eventId: string }) {
       <DetailMessage
         title="Something went wrong"
         body="Couldn't load this event. Please try again."
-        onRetry={load}
+        onRetry={reload}
       />
     );
   }
 
-  return <EventDetailView event={state.event} />;
+  return <EventDetailView event={state.event} onChanged={refresh} />;
 }
 
-function EventDetailView({ event }: { event: EventDetail }) {
-  const isCapacityKnown = event.maxParticipants !== null;
-
+function EventDetailView({ event, onChanged }: { event: EventDetail; onChanged: () => void }) {
   return (
     <PageContainer className="flex flex-col gap-6">
       <Link
@@ -112,14 +124,15 @@ function EventDetailView({ event }: { event: EventDetail }) {
             <MapPin className="size-4 text-muted-foreground" />
             {event.locationName}
           </span>
-          <span className="inline-flex items-center gap-2">
-            <Users className="size-4 text-muted-foreground" />
-            {event.participantsCount} going
-            {isCapacityKnown ? ` · ${event.maxParticipants} capacity` : ""}
-            {event.availableSpots !== null ? ` · ${event.availableSpots} spots left` : ""}
-          </span>
         </CardContent>
       </Card>
+
+      <ParticipationPanel
+        eventId={event.id}
+        participantsCount={event.participantsCount}
+        availableSpots={event.availableSpots}
+        onChanged={onChanged}
+      />
 
       {event.description ? (
         <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">

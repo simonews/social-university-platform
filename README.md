@@ -4,14 +4,16 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 11: Frontend events feed (read-only).** The home feed and
-> event detail pages now render live data from the backend (`GET /api/events`,
-> `GET /api/events/:id`) through the Phase 10 API client, replacing the previous
-> mock events. Includes loading skeletons, error states with retry, an empty
-> state, and debounced search + sort (upcoming/recent/popular). Authenticated
-> users also see their own PRIVATE events (the backend uses optional auth);
-> anonymous users see only PUBLIC events. Event creation, join/leave, attendance,
-> reliability UI, notifications and chat remain intentionally not implemented. The
+> **Status — Phase 12: Frontend event participation.** Authenticated users can now
+> join and leave events from the event detail page. The detail page shows a
+> participation panel with the current status (not participating / JOINED /
+> WAITLISTED / ATTENDED / NO_SHOW), a Join or Leave button, the live participant
+> count and available spots, and a waitlist position when applicable; signed-out
+> users see a "Log in to join" CTA. Actions go through the backend
+> (`POST /api/events/:id/join` · `/leave`) and the event detail is refetched after
+> each action; participation status is inferred from
+> `GET /api/users/me/participations`. Event creation/editing, attendance,
+> reliability UI, notifications, chat and payments remain not implemented. The
 > backend MVP (Phases 1–9) is complete and tested.
 
 ## Tech stack
@@ -256,6 +258,33 @@ replacing the previous mock events.
 
 This phase is **read-only**: creating events and joining/leaving are not wired up
 yet. The backend must be running and seeded (see *Run*).
+
+## Event participation (frontend)
+
+Phase 12 lets authenticated users join and leave events from the event detail
+page.
+
+- **Action panel:** the event detail page renders a participation panel showing
+  the live participant count and available spots. Signed-out users see a "Log in
+  to join" CTA linking to /login; signed-in users see their current status and the
+  relevant action.
+- **Status & actions:** the panel infers the user's status for the event from
+  `GET /api/users/me/participations`. Not participating / CANCELLED → a **Join**
+  button; JOINED → "You're going" + **Leave**; WAITLISTED → "On the waitlist"
+  (with position after joining) + **Leave**; ATTENDED / NO_SHOW → a read-only
+  history note.
+- **Join/leave flow:** Join calls `POST /api/events/:id/join` (the backend returns
+  JOINED or, when full, WAITLISTED with a position); Leave calls
+  `POST /api/events/:id/leave` (a freed spot promotes the next waitlisted user).
+  After either action the event detail is refetched in place (no full reload), so
+  the count, available spots and participant preview update. Backend errors are
+  the source of truth: 409 (already joined / on the waitlist / in history), 400
+  (event not open / already started) and network errors are shown inline; a 401
+  clears the stale session and reverts to the CTA.
+
+**Limitation:** there is no per-event status endpoint, so the panel infers status
+by scanning the user's participations (first 100). Attendance management, event
+creation and editing are not part of this phase.
 
 ## Available scripts
 
