@@ -1,4 +1,5 @@
 import type {
+  CreateEventRequest,
   EventDetail,
   EventsListQuery,
   PaginatedEventsResponse,
@@ -36,4 +37,9 @@ export function getEvents(query: EventsListQuery = {}): Promise<PaginatedEventsR
 /** GET /api/events/:id — full event detail. Throws ApiError(404) if not accessible. */
 export function getEventById(id: string): Promise<EventDetail> {
   return api.get<EventDetail>(`/events/${id}`);
+}
+
+/** POST /api/events — create an event. Returns the created event detail. */
+export function createEvent(payload: CreateEventRequest): Promise<EventDetail> {
+  return api.post<EventDetail>("/events", payload);
 }

@@ -4,14 +4,15 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 13: My Events / profile participations.** Authenticated users
-> have a dedicated **/my-events** page listing the events they're involved in,
-> backed by `GET /api/users/me/participations`, with filter tabs (Upcoming, Past,
-> Joined, Waitlisted, Attended, No-show, Cancelled), each participation shown with
-> its status badge and a link to the event. The profile page links to it via a "My
-> events" card; signed-out users get a login/register CTA. Event creation/editing,
-> attendance, reliability UI, notifications, chat and payments remain not
-> implemented. The backend MVP (Phases 1–9) is complete and tested.
+> **Status — Phase 14: Frontend event creation.** The /events/create form is wired
+> to `POST /api/events`: authenticated users can publish an event (title, location,
+> start/end, capacity, visibility, tags) and are redirected to its detail page;
+> signed-out users see a login/register CTA. Tags use `GET /api/tags/search`
+> autocomplete, and any typed tag not found is sent inline via `newTags` (category
+> OTHER). Frontend validation mirrors the backend (title 3–80, location 2–120,
+> future start, end after start, capacity 1–500); coordinates are omitted. Event
+> editing/cancellation, attendance, reliability UI, notifications, chat and payments
+> remain not implemented. The backend MVP (Phases 1–9) is complete and tested.
 
 ## Tech stack
 
@@ -302,6 +303,29 @@ Phase 13 adds a dedicated page for the current user's participations.
 **Limitations:** Upcoming/Past are purely time-based, so a cancelled future event
 appears under Upcoming with a "Cancelled" badge. The list shows the first 50 per
 filter (no pagination UI yet).
+
+## Event creation (frontend)
+
+Phase 14 wires the /events/create form to the backend.
+
+- **Auth-gated:** signed-out users see a login/register CTA; the form is shown only
+  to authenticated users, and the creator is taken from the JWT (no creatorId is
+  ever sent).
+- **Fields:** title and location (required), start date/time (required, must be
+  future); optional description, end time, max participants, visibility
+  (Public/Private) and tags. Coordinates are not collected. Validation mirrors the
+  backend (title 3–80, location 2–120, capacity 1–500, end after start).
+- **Tags:** the tag box autocompletes against `GET /api/tags/search` (after 2+
+  characters); selecting a result adds an existing tag (sent as `tagIds`), and a
+  typed tag with no match is added inline and sent via `newTags` (category OTHER).
+  Duplicates are removed.
+- **Submit:** the local datetime inputs are converted to ISO, the payload is sent to
+  `POST /api/events`, and on success the app redirects to the new event's detail
+  page (where the creator is already JOINED). Backend validation (400) is shown
+  inline; a 401 clears the session and reverts to the CTA.
+
+**Limitation:** new tags always use category OTHER (no category picker). No
+coordinates/map, no image upload, no draft saving.
 
 ## Available scripts
 
