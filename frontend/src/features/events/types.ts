@@ -1,22 +1,83 @@
 /**
- * UI-level shape for events, used by placeholder screens and mock data.
- *
- * NOTE: this is intentionally NOT a database model. Persistence schemas are
- * defined in the backend (Prisma) in a later phase; this type only describes
- * what the frontend renders.
+ * Frontend types mirroring the backend events list/detail responses
+ * (`GET /api/events`, `GET /api/events/:id`). These match the shapes produced by
+ * the backend `formatEvent` / `formatEventDetail`; fields the backend does not
+ * return are intentionally absent.
  */
-export type EventCategory = "social" | "study" | "sports" | "community";
+export type EventVisibility = "PUBLIC" | "PRIVATE";
 
-export interface EventSummary {
+export type EventStatus = "DRAFT" | "ACTIVE" | "CANCELLED" | "COMPLETED";
+
+export type TagCategory = "STUDY" | "SPORT" | "SOCIAL" | "GAMING" | "TECH" | "OTHER";
+
+export type EventSort = "upcoming" | "recent" | "popular";
+
+export interface EventTag {
+  id: string;
+  name: string;
+  normalizedName: string;
+  category: TagCategory | null;
+}
+
+/** Public, non-sensitive user summary (creator and participant preview). */
+export interface EventCreatorSummary {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  university: string;
+  reliabilityScore: number;
+}
+
+/** A row in the events feed (no participant list). */
+export interface EventListItem {
   id: string;
   title: string;
-  category: EventCategory;
-  location: string;
-  /** ISO 8601 timestamp. */
-  startsAt: string;
-  attendees: number;
-  capacity: number;
-  tags: string[];
-  host: string;
-  description: string;
+  description: string | null;
+  locationName: string;
+  latitude: number | null;
+  longitude: number | null;
+  startTime: string;
+  endTime: string | null;
+  maxParticipants: number | null;
+  visibility: EventVisibility;
+  status: EventStatus;
+  createdAt: string;
+  creator: EventCreatorSummary;
+  tags: EventTag[];
+  participantsCount: number;
+  availableSpots: number | null;
+}
+
+/** The detail view: a list item plus a capped participants preview. */
+export interface EventDetail extends EventListItem {
+  participants: EventCreatorSummary[];
+}
+
+/** Query parameters accepted by `GET /api/events`. */
+export interface EventsListQuery {
+  page?: number;
+  limit?: number;
+  search?: string;
+  university?: string;
+  tag?: string;
+  category?: TagCategory;
+  status?: EventStatus;
+  visibility?: EventVisibility;
+  creatorId?: string;
+  from?: string;
+  to?: string;
+  sort?: EventSort;
+}
+
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface PaginatedEventsResponse {
+  items: EventListItem[];
+  pagination: PaginationMeta;
 }

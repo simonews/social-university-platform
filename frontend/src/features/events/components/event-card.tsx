@@ -2,28 +2,28 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { MapPin, Users } from "lucide-react";
+import { Lock, MapPin, Users } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TagPill } from "@/components/common/tag-pill";
-import { CATEGORY_LABELS } from "@/features/events/mock";
-import { formatEventDate } from "@/features/events/utils";
-import type { EventSummary } from "@/features/events/types";
+import { formatDateTime } from "@/lib/date-format";
+import type { EventListItem } from "@/features/events/types";
 
-export function EventCard({ event }: { event: EventSummary }) {
+export function EventCard({ event }: { event: EventListItem }) {
   return (
-    <motion.div
-      whileHover={{ y: -2 }}
-      transition={{ type: "spring", stiffness: 300, damping: 25 }}
-    >
+    <motion.div whileHover={{ y: -2 }} transition={{ type: "spring", stiffness: 300, damping: 25 }}>
       <Link href={`/events/${event.id}`} className="block focus-visible:outline-none">
         <Card className="transition-colors hover:border-primary/40">
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
-              <TagPill variant="primary">{CATEGORY_LABELS[event.category]}</TagPill>
-              <span className="text-xs text-muted-foreground">
-                {formatEventDate(event.startsAt)}
-              </span>
+              {event.visibility === "PRIVATE" ? (
+                <TagPill variant="muted" className="gap-1">
+                  <Lock className="size-3" /> Private
+                </TagPill>
+              ) : (
+                <span />
+              )}
+              <span className="text-xs text-muted-foreground">{formatDateTime(event.startTime)}</span>
             </div>
             <CardTitle>{event.title}</CardTitle>
           </CardHeader>
@@ -31,20 +31,26 @@ export function EventCard({ event }: { event: EventSummary }) {
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <MapPin className="size-4" />
-                {event.location}
+                {event.locationName}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Users className="size-4" />
-                {event.attendees}/{event.capacity}
+                {event.participantsCount} going
+                {event.availableSpots !== null ? ` · ${event.availableSpots} spots left` : ""}
               </span>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {event.tags.map((tag) => (
-                <TagPill key={tag} variant="muted">
-                  #{tag}
-                </TagPill>
-              ))}
-            </div>
+
+            <p className="text-xs text-muted-foreground">by {event.creator.displayName}</p>
+
+            {event.tags.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {event.tags.map((tag) => (
+                  <TagPill key={tag.id} variant="muted">
+                    #{tag.name}
+                  </TagPill>
+                ))}
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       </Link>

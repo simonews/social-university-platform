@@ -4,15 +4,15 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 10: Frontend API layer & auth integration.** The first real
-> frontend integration: a typed API client (`src/services/api-client.ts`) that
-> attaches the bearer token, unwraps the `{ success, data }` envelope and throws a
-> typed `ApiError`; an auth context with localStorage token persistence and
-> `/auth/me` hydration; and connected **/login**, **/register** and **/profile**
-> pages built on the existing dark design system. The events feed, join/leave and
-> reliability UI are intentionally still mock/placeholder — only auth is wired to
-> the backend in this phase. The backend MVP (Phases 1–9) is complete and tested.
-> Notifications, chat, OAuth, refresh tokens, and payments are not implemented.
+> **Status — Phase 11: Frontend events feed (read-only).** The home feed and
+> event detail pages now render live data from the backend (`GET /api/events`,
+> `GET /api/events/:id`) through the Phase 10 API client, replacing the previous
+> mock events. Includes loading skeletons, error states with retry, an empty
+> state, and debounced search + sort (upcoming/recent/popular). Authenticated
+> users also see their own PRIVATE events (the backend uses optional auth);
+> anonymous users see only PUBLIC events. Event creation, join/leave, attendance,
+> reliability UI, notifications and chat remain intentionally not implemented. The
+> backend MVP (Phases 1–9) is complete and tested.
 
 ## Tech stack
 
@@ -234,6 +234,28 @@ seeded account — they all use the password **`Password123!`** (e.g. username
 `giuliarossi`). Ensure `NEXT_PUBLIC_API_URL` points at the backend
 (`http://localhost:3001/api`) and the backend `CORS_ORIGIN` allows
 `http://localhost:3000`.
+
+## Events feed (frontend)
+
+Phase 11 connects the home feed and event detail to the backend (read-only),
+replacing the previous mock events.
+
+- **Feed** (`/`): `EventsFeed` calls `GET /api/events` via the API client and
+  renders event cards with title, date/time (Italian format), location, creator,
+  tags, participant count and available spots; PRIVATE events show a badge. It has
+  loading, error (with retry) and empty states, plus a debounced search box and an
+  upcoming/recent/popular sort.
+- **Detail** (`/events/:id`): `EventDetailScreen` calls `GET /api/events/:id` and
+  shows the full event (description, time window, creator, tags, participants
+  preview, visibility and status). A missing or inaccessible event (the backend
+  returns 404 for PRIVATE events you don't own) renders a generic "not found".
+- **Auth interaction:** the API client attaches the stored token automatically, so
+  a logged-in user additionally sees their own PRIVATE events in the feed and can
+  open them; logged-out users see only PUBLIC events. No extra frontend
+  authorization logic is applied beyond rendering what the backend returns.
+
+This phase is **read-only**: creating events and joining/leaving are not wired up
+yet. The backend must be running and seeded (see *Run*).
 
 ## Available scripts
 

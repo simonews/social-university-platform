@@ -1,7 +1,8 @@
-import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 
-import { EventDetail } from "@/features/events/components/event-detail";
-import { getMockEventById } from "@/features/events/mock";
+import { EventDetailScreen } from "@/features/events/components/event-detail-screen";
+
+export const metadata: Metadata = { title: "Event" };
 
 export default async function EventDetailPage({
   params,
@@ -9,11 +10,5 @@ export default async function EventDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const event = getMockEventById(id);
-
-  if (!event) {
-    notFound();
-  }
-
-  return <EventDetail event={event} />;
+  return <EventDetailScreen eventId={id} />;
 }
