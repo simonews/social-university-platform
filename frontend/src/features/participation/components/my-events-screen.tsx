@@ -26,11 +26,21 @@ interface FilterDef {
   label: string;
   query: MyParticipationsQuery;
   emptyMessage: string;
+  createdByMe?: boolean;
+  emptyCta?: { label: string; href: string };
 }
 
 const FILTERS: FilterDef[] = [
   { key: "upcoming", label: "Upcoming", query: { upcoming: true }, emptyMessage: "No upcoming events. Join one from the feed." },
   { key: "past", label: "Past", query: { upcoming: false }, emptyMessage: "No past events yet." },
+  {
+    key: "created",
+    label: "Created by me",
+    query: {},
+    createdByMe: true,
+    emptyMessage: "You haven't created any events yet.",
+    emptyCta: { label: "Create an event", href: "/events/create" },
+  },
   { key: "joined", label: "Joined", query: { status: "JOINED" }, emptyMessage: "You haven't joined any events yet." },
   { key: "waitlisted", label: "Waitlisted", query: { status: "WAITLISTED" }, emptyMessage: "You're not on any waitlists." },
   { key: "attended", label: "Attended", query: { status: "ATTENDED" }, emptyMessage: "No attended events yet." },
@@ -41,11 +51,12 @@ const FILTERS: FilterDef[] = [
 const DEFAULT_FILTER = FILTERS[0] as FilterDef;
 
 export function MyEventsScreen() {
-  const { isAuthenticated, isLoading: authLoading, logout } = useAuth();
+  const { user, isAuthenticated, isLoading: authLoading, logout } = useAuth();
   const [activeKey, setActiveKey] = React.useState<string>(DEFAULT_FILTER.key);
   const [state, setState] = React.useState<ListState>({ status: "loading" });
 
   const activeFilter = FILTERS.find((filter) => filter.key === activeKey) ?? DEFAULT_FILTER;
+  const userId = user?.id;
 
   const load = React.useCallback(async () => {
     if (!isAuthenticated) {
@@ -54,8 +65,14 @@ export function MyEventsScreen() {
     const filter = FILTERS.find((item) => item.key === activeKey) ?? DEFAULT_FILTER;
     setState({ status: "loading" });
     try {
-      const data = await getMyParticipations({ ...filter.query, limit: 50 });
-      setState({ status: "ready", items: data.items });
+      // "Created by me" has no backend filter: pull the user's participations
+      // (creators are auto-joined) and keep the ones they created, client-side.
+      const data = await getMyParticipations({ ...filter.query, limit: filter.createdByMe ? 100 : 50 });
+      const items =
+        filter.createdByMe && userId
+          ? data.items.filter((participation) => participation.event.creator.id === userId)
+          : data.items;
+      setState({ status: "ready", items });
     } catch (caught) {
       if (caught instanceof ApiError && caught.isUnauthorized) {
         logout();
@@ -63,7 +80,7 @@ export function MyEventsScreen() {
       }
       setState({ status: "error" });
     }
-  }, [isAuthenticated, activeKey, logout]);
+  }, [isAuthenticated, activeKey, logout, userId]);
 
   React.useEffect(() => {
     void load();
@@ -108,7 +125,12 @@ export function MyEventsScreen() {
         })}
       </div>
 
-      <ListBody state={state} emptyMessage={activeFilter.emptyMessage} onRetry={load} />
+      <ListBody
+        state={state}
+        emptyMessage={activeFilter.emptyMessage}
+        emptyCta={activeFilter.emptyCta}
+        onRetry={load}
+      />
     </PageContainer>
   );
 }
@@ -116,10 +138,12 @@ export function MyEventsScreen() {
 function ListBody({
   state,
   emptyMessage,
+  emptyCta,
   onRetry,
 }: {
   state: ListState;
   emptyMessage: string;
+  emptyCta?: { label: string; href: string };
   onRetry: () => void;
 }) {
   if (state.status === "loading") {
@@ -139,7 +163,7 @@ function ListBody({
     );
   }
   if (state.items.length === 0) {
-    return <MyEventsEmptyState message={emptyMessage} />;
+    return <MyEventsEmptyState message={emptyMessage} cta={emptyCta} />;
   }
   return (
     <div className="flex flex-col gap-4">

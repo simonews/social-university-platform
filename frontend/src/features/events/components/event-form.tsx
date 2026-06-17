@@ -322,7 +322,7 @@ export function EventForm({
               value={startLocal}
               onChange={(event) => setStartLocal(event.target.value)}
               disabled={submitting}
-              className="[color-scheme:dark]"
+              className="[color-scheme:light]"
             />
           </Field>
 
@@ -338,7 +338,7 @@ export function EventForm({
               value={endLocal}
               onChange={(event) => setEndLocal(event.target.value)}
               disabled={submitting}
-              className="[color-scheme:dark]"
+              className="[color-scheme:light]"
             />
           </Field>
 
