@@ -8,7 +8,7 @@ import { PageContainer } from "@/components/layout/page-container";
 import { TagPill } from "@/components/common/tag-pill";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ReliabilityCard } from "@/features/profile/components/reliability-card";
+import { ReliabilitySummaryCard } from "@/features/reliability/components/reliability-summary-card";
 import { useAuth } from "@/features/auth/use-auth";
 import type { AuthUser } from "@/features/auth/types";
 
@@ -48,7 +48,7 @@ function ProfileSignedIn({ user, onLogout }: { user: AuthUser; onLogout: () => v
 
       {user.bio ? <p className="text-sm text-foreground/90">{user.bio}</p> : null}
 
-      <ReliabilityCard score={user.reliabilityScore} />
+      <ReliabilitySummaryCard fallbackScore={user.reliabilityScore} />
 
       <Link href="/my-events" className="block focus-visible:outline-none">
         <Card className="transition-colors hover:border-primary/40">

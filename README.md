@@ -4,16 +4,17 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 16: Frontend attendance management.** After an event ends, its
-> creator can mark participants ATTENDED or NO_SHOW from the detail page, which feeds
-> the backend reliability score. A creator-only "Attendance" panel lists participants
-> grouped by status (loaded from `GET /api/events/:id/attendance/summary`) and marks
-> one at a time via `POST /api/events/:eventId/participants/:userId/attendance`; the
-> roster refetches in place after each change. Buttons are disabled (with a note)
-> until the event has ended — the backend remains the source of truth for timing and
-> authorization. Reliability-history UI, notifications, QR/geo check-in, chat and
-> payments remain not implemented. The backend MVP (Phases 1–9) is complete and
-> tested.
+> **Status — Phase 17: Reliability surface, "Created by me" filter & light theme.**
+> The app now has a **light, warm orange/white theme** (token-only remap — no layout
+> changes). Reliability is **visible**: the profile shows the score, counts and a link
+> to a protected `/profile/reliability` history page (score + counts + a timeline of
+> entries with their deltas), both reading `GET /api/users/me/reliability` and
+> `.../reliability/history`. The **My Events** page gains a **"Created by me"** tab
+> (client-side filter over the user's participations by `event.creator.id` — no
+> backend change). The backend stays the source of truth for the score (never
+> computed on the client). Notifications, chat, payments, QR/geo check-in, manual
+> score edits and admin features remain not implemented. The backend MVP (Phases
+> 1–9) is complete and tested.
 
 ## Tech stack
 
@@ -294,7 +295,10 @@ Phase 13 adds a dedicated page for the current user's participations.
   (the protected endpoint is never called); signed-in users see filter tabs —
   Upcoming, Past, Joined, Waitlisted, Attended, No-show, Cancelled — mapped to the
   endpoint's `upcoming` / `status` params, with loading, error (retry) and empty
-  states.
+  states. A **"Created by me"** tab (Phase 17) lists events the user created — a
+  client-side filter over their participations by `event.creator.id === user.id`
+  (creators are auto-joined, so their events appear there); its empty state links to
+  `/events/create`. No `creatorId` is sent to the backend.
 - **Cards:** each participation shows its status badge (Joined / Waitlisted /
   Attended / No-show / Cancelled), the event title, date/time, location, creator,
   tags, visibility, and the event status when not active; the whole card links to
@@ -382,6 +386,31 @@ Phase 16 lets an event's creator confirm who showed up.
 **Limitation:** marking is one participant at a time (no bulk "mark all" button,
 though the bulk endpoint is wired in the service). There is no reliability-history
 view yet, and no QR or geolocation check-in.
+
+## Reliability (frontend)
+
+Phase 17 makes the reliability score visible (the score itself is always computed
+server-side).
+
+- **Profile:** a concise reliability card shows the score with a meter, the counts
+  (evaluated / attended / no-shows) from `GET /api/users/me/reliability`, and a link
+  to the history page. If the stats fail to load, the score still shows (from
+  `/auth/me`) with a retry.
+- **History page** (`/profile/reliability`, protected): loads
+  `GET /api/users/me/reliability` and `GET /api/users/me/reliability/history` and
+  shows summary cards plus a timeline of entries. Each entry has an action label
+  ("Attended event", "No-show", "Cancelled early/late", "Organizer bonus", "Manual
+  adjustment"), the score delta (green/up for positive, red/down for negative), the
+  reason, the event title (when present) and the date. Signed-out users get a
+  login/register CTA; loading, error (retry) and empty states are handled, and a
+  stale 401 clears the session.
+
+The service also exposes `getUserReliability(userId)` for `GET
+/api/users/:id/reliability` (public), ready for a future public-profile view.
+
+**Limitations:** the history page shows the most recent 50 entries (no pagination
+UI / "load more" yet), and there is no chart. The score is never recomputed on the
+client.
 
 ## Available scripts
 
@@ -840,22 +869,26 @@ via `npm test`); `npm run test:normalize` keeps a dependency-free check as well.
 
 ## Design system
 
-Dark-first, mobile-first, with the official palette defined as tokens in
-`frontend/src/styles/globals.css`:
+Light, warm, **orange/white**, mobile-first, with the palette defined as tokens in
+`frontend/src/styles/globals.css` (components reference only the semantic tokens, so
+the whole theme is controlled from that one file):
 
 | Token | Hex | Usage |
 | --- | --- | --- |
-| Background | `#0F1115` | App background |
-| Surface | `#1A1D24` | Cards, inputs |
-| Elevated | `#232733` | Borders, raised surfaces |
-| Primary | `#7C5CFF` | Primary actions, accents |
-| Accent | `#A78BFA` | Highlights, active states |
-| Text | `#F5F7FA` | Foreground text |
-| Secondary text | `#9CA3AF` | Muted text |
+| Background | `#FFF8F1` | App background (warm off-white) |
+| Surface / Card | `#FFFFFF` | Cards, inputs |
+| Elevated | `#FFF3E6` | Raised surfaces, skeletons |
+| Primary | `#EA7A1A` | Primary CTAs |
+| Accent | `#C2410C` | Emphasis text, active states, badges |
+| Destructive | `#DC2626` | Errors, destructive actions |
+| Text | `#1F2937` | Foreground text |
+| Secondary text | `#6B7280` | Muted text |
+| Border | `#F1D6B8` | Soft warm borders |
 
 Typography is **Inter** (loaded via `next/font`). Reusable primitives include
 `Button`, `Card`, `Input`, `Modal`, `TagPill`, `BottomNavigation`, and
-`PageContainer`.
+`PageContainer`. The theme was switched from the previous dark palette by remapping
+these tokens only — no component layouts were changed.
 
 ## Conventions
 

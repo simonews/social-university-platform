@@ -1,46 +1,45 @@
 @import "tailwindcss";
 
-/* Enable class-based dark mode (the app is dark-first; `.dark` is set on <html>). */
-@custom-variant dark (&:is(.dark *));
-
 /*
- * Official visual identity.
- * Raw brand values live here as CSS variables and are mapped to Tailwind
- * theme tokens in the `@theme inline` block below.
+ * Official visual identity — light, warm orange/white theme.
+ * Raw brand values live here as CSS variables and are mapped to Tailwind theme
+ * tokens in the `@theme inline` block below. Components reference only the
+ * semantic tokens (bg-background, text-foreground, bg-surface, …), so the whole
+ * palette is controlled from this one place.
  */
 :root {
   --radius: 0.75rem;
 
-  --background: #0f1115;
-  --foreground: #f5f7fa;
+  --background: #fff8f1; /* app background — warm off-white */
+  --foreground: #1f2937; /* main text — dark slate */
 
-  --surface: #1a1d24;
-  --elevated: #232733;
+  --surface: #ffffff; /* cards, inputs */
+  --elevated: #fff3e6; /* raised surfaces, skeletons */
 
-  --card: #1a1d24;
-  --card-foreground: #f5f7fa;
+  --card: #ffffff;
+  --card-foreground: #1f2937;
 
-  --popover: #232733;
-  --popover-foreground: #f5f7fa;
+  --popover: #ffffff;
+  --popover-foreground: #1f2937;
 
-  --primary: #7c5cff;
-  --primary-foreground: #f5f7fa;
+  --primary: #ea7a1a; /* orange — primary CTAs */
+  --primary-foreground: #ffffff;
 
-  --secondary: #232733;
-  --secondary-foreground: #f5f7fa;
+  --secondary: #fff3e6; /* soft warm — secondary buttons */
+  --secondary-foreground: #1f2937;
 
-  --muted: #1a1d24;
-  --muted-foreground: #9ca3af;
+  --muted: #fff3e6;
+  --muted-foreground: #6b7280; /* secondary text */
 
-  --accent: #a78bfa;
-  --accent-foreground: #0f1115;
+  --accent: #c2410c; /* burnt orange — readable emphasis text / badges */
+  --accent-foreground: #ffffff;
 
-  --destructive: #f87171;
-  --destructive-foreground: #0f1115;
+  --destructive: #dc2626; /* red — readable on light surfaces */
+  --destructive-foreground: #ffffff;
 
-  --border: #232733;
-  --input: #232733;
-  --ring: #7c5cff;
+  --border: #f1d6b8; /* soft warm border */
+  --input: #f1d6b8;
+  --ring: #ea7a1a;
 }
 
 @theme inline {
