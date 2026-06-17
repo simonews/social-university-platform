@@ -2,16 +2,15 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowLeft, ArrowUp, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageContainer } from "@/components/layout/page-container";
-import { formatDateTime } from "@/lib/date-format";
 import { getMyReliability, getMyReliabilityHistory } from "@/services/reliability/reliability-api";
 import { ApiError } from "@/services/api-error";
 import { useAuth } from "@/features/auth/use-auth";
-import { RELIABILITY_ACTION_LABELS } from "@/features/reliability/labels";
+import { ReliabilityEntryRow } from "@/features/reliability/components/reliability-entry-row";
 import type { ReliabilityHistoryItem, ReliabilitySummary } from "@/features/reliability/types";
 
 type ScreenState =
@@ -128,56 +127,11 @@ export function ReliabilityHistoryScreen() {
         <div className="flex flex-col gap-2">
           <h2 className="text-sm font-medium text-muted-foreground">Recent activity</h2>
           {items.map((item) => (
-            <HistoryRow key={item.id} item={item} />
+            <ReliabilityEntryRow key={item.id} item={item} />
           ))}
         </div>
       )}
     </PageContainer>
-  );
-}
-
-function HistoryRow({ item }: { item: ReliabilityHistoryItem }) {
-  const positive = item.scoreDelta > 0;
-  const negative = item.scoreDelta < 0;
-  const label = RELIABILITY_ACTION_LABELS[item.action];
-
-  return (
-    <div className="flex items-start gap-3 rounded-lg border border-border bg-surface p-3">
-      <span
-        className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full ${
-          positive
-            ? "bg-emerald-50 text-emerald-600"
-            : negative
-              ? "bg-destructive/10 text-destructive"
-              : "bg-elevated text-muted-foreground"
-        }`}
-      >
-        {positive ? (
-          <ArrowUp className="size-4" />
-        ) : negative ? (
-          <ArrowDown className="size-4" />
-        ) : (
-          <ShieldCheck className="size-4" />
-        )}
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-medium text-foreground">{label}</span>
-          <span
-            className={`text-sm font-semibold ${
-              positive ? "text-emerald-600" : negative ? "text-destructive" : "text-muted-foreground"
-            }`}
-          >
-            {item.scoreDelta > 0 ? `+${item.scoreDelta}` : item.scoreDelta}
-          </span>
-        </div>
-        {item.event ? (
-          <p className="truncate text-xs text-muted-foreground">{item.event.title}</p>
-        ) : null}
-        {item.reason ? <p className="text-xs text-muted-foreground">{item.reason}</p> : null}
-        <p className="mt-0.5 text-xs text-muted-foreground">{formatDateTime(item.createdAt)}</p>
-      </div>
-    </div>
   );
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Check, Users, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -214,13 +215,18 @@ function ParticipantRow({
   const { user } = participant;
   return (
     <div className="flex items-center gap-3 rounded-md border border-border bg-surface px-3 py-2">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-elevated text-xs font-semibold text-foreground">
-        {initials(user.displayName || user.username)}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-foreground">{user.displayName}</p>
-        <p className="truncate text-xs text-muted-foreground">@{user.username}</p>
-      </div>
+      <Link
+        href={`/users/${user.id}`}
+        className="flex min-w-0 flex-1 items-center gap-3 transition-opacity hover:opacity-80"
+      >
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-elevated text-xs font-semibold text-foreground">
+          {initials(user.displayName || user.username)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium text-foreground">{user.displayName}</p>
+          <p className="truncate text-xs text-muted-foreground">@{user.username}</p>
+        </div>
+      </Link>
       {actionable ? (
         <div className="flex shrink-0 gap-1.5">
           <Button

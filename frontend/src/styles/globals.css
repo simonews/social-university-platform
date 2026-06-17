@@ -1,45 +1,45 @@
 @import "tailwindcss";
 
 /*
- * Official visual identity — light, warm orange/white theme.
- * Raw brand values live here as CSS variables and are mapped to Tailwind theme
- * tokens in the `@theme inline` block below. Components reference only the
+ * Official visual identity — light, warm sage/olive/cream theme with terracotta
+ * accents. Raw brand values live here as CSS variables and are mapped to Tailwind
+ * theme tokens in the `@theme inline` block below. Components reference only the
  * semantic tokens (bg-background, text-foreground, bg-surface, …), so the whole
  * palette is controlled from this one place.
  */
 :root {
   --radius: 0.75rem;
 
-  --background: #fff8f1; /* app background — warm off-white */
-  --foreground: #1f2937; /* main text — dark slate */
+  --background: #f3f1e7; /* app background — warm cream (never pure white) */
+  --foreground: #1f2933; /* main text */
 
-  --surface: #ffffff; /* cards, inputs */
-  --elevated: #fff3e6; /* raised surfaces, skeletons */
+  --surface: #faf8ef; /* cards, inputs — soft ivory */
+  --elevated: #efe8d8; /* raised surfaces, skeletons */
 
-  --card: #ffffff;
-  --card-foreground: #1f2937;
+  --card: #faf8ef;
+  --card-foreground: #1f2933;
 
-  --popover: #ffffff;
-  --popover-foreground: #1f2937;
+  --popover: #faf8ef;
+  --popover-foreground: #1f2933;
 
-  --primary: #ea7a1a; /* orange — primary CTAs */
-  --primary-foreground: #ffffff;
+  --primary: #6f7d45; /* muted olive — primary CTAs (dominant color) */
+  --primary-foreground: #fffdf5;
 
-  --secondary: #fff3e6; /* soft warm — secondary buttons */
-  --secondary-foreground: #1f2937;
+  --secondary: #efe8d8; /* soft warm — secondary buttons */
+  --secondary-foreground: #1f2933;
 
-  --muted: #fff3e6;
-  --muted-foreground: #6b7280; /* secondary text */
+  --muted: #efe8d8;
+  --muted-foreground: #64705d; /* secondary text */
 
-  --accent: #c2410c; /* burnt orange — readable emphasis text / badges */
-  --accent-foreground: #ffffff;
+  --accent: #b86b3c; /* muted terracotta — accents, used sparingly */
+  --accent-foreground: #fffdf5;
 
-  --destructive: #dc2626; /* red — readable on light surfaces */
-  --destructive-foreground: #ffffff;
+  --destructive: #b42318; /* readable red, softer than neon */
+  --destructive-foreground: #fffdf5;
 
-  --border: #f1d6b8; /* soft warm border */
-  --input: #f1d6b8;
-  --ring: #ea7a1a;
+  --border: #d8d2bd; /* subtle warm border (not orange) */
+  --input: #d8d2bd;
+  --ring: #6f7d45;
 }
 
 @theme inline {
