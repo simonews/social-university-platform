@@ -4,16 +4,16 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 15: Frontend event editing & cancellation.** Event creators can
-> now edit and cancel their own events from the detail page. A creator-only "Manage
-> event" panel offers **Edit** (a prefilled form at /events/:id/edit, wired to
-> `PATCH /api/events/:id`) and **Cancel** (an inline confirm wired to
-> `PATCH /api/events/:id/cancel`); after either, the detail refetches in place. The
-> create and edit forms share one EventForm component. Non-creators never see these
-> controls (and the backend stays the source of truth — 403/400/404 are surfaced).
-> Cancelled/ended events hide the join panel. Attendance, reliability UI,
-> notifications, chat and payments remain not implemented. The backend MVP (Phases
-> 1–9) is complete and tested.
+> **Status — Phase 16: Frontend attendance management.** After an event ends, its
+> creator can mark participants ATTENDED or NO_SHOW from the detail page, which feeds
+> the backend reliability score. A creator-only "Attendance" panel lists participants
+> grouped by status (loaded from `GET /api/events/:id/attendance/summary`) and marks
+> one at a time via `POST /api/events/:eventId/participants/:userId/attendance`; the
+> roster refetches in place after each change. Buttons are disabled (with a note)
+> until the event has ended — the backend remains the source of truth for timing and
+> authorization. Reliability-history UI, notifications, QR/geo check-in, chat and
+> payments remain not implemented. The backend MVP (Phases 1–9) is complete and
+> tested.
 
 ## Tech stack
 
@@ -354,6 +354,34 @@ Phase 15 lets an event's creator edit or cancel it.
 **Limitation:** editing requires a future start time (the backend rejects a past
 start), so editing an event after it has started needs the start moved forward. New
 tags still use category OTHER; no coordinates/map or image upload.
+
+## Attendance management (frontend)
+
+Phase 16 lets an event's creator confirm who showed up.
+
+- **Creator-only:** on the event detail page, when
+  `useAuth().user.id === event.creator.id` and the event isn't cancelled, an
+  "Attendance" panel appears (a UI-only check — the summary and every mark are
+  authorized server-side and return 403 otherwise).
+- **Roster:** loads `GET /api/events/:id/attendance/summary` and lists participants
+  grouped by JOINED (awaiting), ATTENDED, NO_SHOW, WAITLISTED and CANCELLED. Only
+  non-empty groups are shown; each row has an initials avatar, display name and
+  username.
+- **Marking:** only JOINED participants are actionable — "✓" marks ATTENDED and "✕"
+  marks NO_SHOW via `POST /api/events/:eventId/participants/:userId/attendance`
+  (`{ "status": ... }`). Already-final participants show a status badge instead;
+  waitlisted/cancelled rows are read-only. After a mark the roster refetches in
+  place and a small "Reliability updated" note appears. A no-show frees a spot, so
+  the event detail's counts refresh too.
+- **Timing:** the backend only allows marking after the event's end (or its start,
+  if there's no end time). Until then the buttons are disabled and a note shows when
+  attendance opens. Errors are surfaced inline: 409 (window not open / already
+  marked / event cancelled), 403 (not the creator), 400 (not a participant), and a
+  401 clears the session.
+
+**Limitation:** marking is one participant at a time (no bulk "mark all" button,
+though the bulk endpoint is wired in the service). There is no reliability-history
+view yet, and no QR or geolocation check-in.
 
 ## Available scripts
 

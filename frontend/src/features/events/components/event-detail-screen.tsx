@@ -12,6 +12,7 @@ import { formatEventWhen } from "@/lib/date-format";
 import { cancelEvent, getEventById } from "@/services/events/events-api";
 import { ApiError } from "@/services/api-error";
 import { ParticipationPanel } from "@/features/participation/components/participation-panel";
+import { AttendanceManagementPanel } from "@/features/attendance/components/attendance-management-panel";
 import { useAuth } from "@/features/auth/use-auth";
 import type { EventCreatorSummary, EventDetail, EventStatus } from "@/features/events/types";
 
@@ -90,6 +91,8 @@ function EventDetailView({ event, onChanged }: { event: EventDetail; onChanged: 
   const { user } = useAuth();
   const isCreator = user?.id === event.creator.id;
   const isActive = event.status === "ACTIVE";
+  const canManageAttendance =
+    isCreator && (event.status === "ACTIVE" || event.status === "COMPLETED");
 
   return (
     <PageContainer className="flex flex-col gap-6">
@@ -152,6 +155,10 @@ function EventDetailView({ event, onChanged }: { event: EventDetail; onChanged: 
               : "This event isn't open for participation."}
         </p>
       )}
+
+      {canManageAttendance ? (
+        <AttendanceManagementPanel eventId={event.id} onChanged={onChanged} />
+      ) : null}
 
       {event.description ? (
         <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
