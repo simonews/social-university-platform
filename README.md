@@ -4,17 +4,26 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 18: Public user profiles & refined sage/olive theme.** Creators
-> and participants are now clickable and open a **public profile** at `/users/:id`
-> (viewable signed-in or signed-out) showing display name, university/course, bio,
-> a reliability summary (score, counts and recent history) and interests — read from
-> `GET /api/users/:id`, `.../interests` and `.../reliability`. No email or password
-> hash is ever exposed. The light theme was **refined from orange/white to a softer
-> sage/olive/cream palette with terracotta accents** (token-only — no layout
-> changes): warm cream background (not white), ivory cards, muted-olive primary
-> CTAs, subtle warm borders (not orange). Messaging, following, notifications,
-> payments, admin tools and profile editing remain not implemented. The backend MVP
-> (Phases 1–9) is complete and tested.
+> **Status — Phase 19: Final polish, handoff & demo readiness.** The MVP is feature-
+> complete for its scope: auth, public profiles, the full event lifecycle (create /
+> edit / cancel), join / leave / waitlist, attendance, and reliability — on a warm
+> **sand/taupe** light theme with olive primary CTAs and terracotta accents. This
+> phase refined the background from pale cream to a warmer sand/taupe, removed
+> leftover foundation-phase files, and added handoff docs (see **Documentation**
+> below). Notifications, chat, payments, maps, profile editing and admin tools remain
+> out of scope. The backend MVP (Phases 1–9) is complete and unit-tested.
+
+## Documentation
+
+Handoff and demo docs live in [`docs/`](./docs):
+
+- [`docs/PROJECT_STATE.md`](./docs/PROJECT_STATE.md) — full project state: stack,
+  architecture, routes, endpoints, env setup, critical rules, limitations and next
+  work. Start here to continue the project in a fresh session.
+- [`docs/DEMO_SCRIPT.md`](./docs/DEMO_SCRIPT.md) — a ~10-minute walkthrough for
+  presenting Quad to a professor.
+- [`docs/QA_CHECKLIST.md`](./docs/QA_CHECKLIST.md) — practical pre-demo / release QA
+  checklist (backend, frontend, manual flows, visual).
 
 ## Tech stack
 
@@ -890,28 +899,28 @@ via `npm test`); `npm run test:normalize` keeps a dependency-free check as well.
 
 ## Design system
 
-Light, warm, **sage/olive/cream with terracotta accents**, mobile-first, with the
-palette defined as tokens in `frontend/src/styles/globals.css` (components reference
-only the semantic tokens, so the whole theme is controlled from that one file):
+Light, warm, **sand/taupe with olive primary and terracotta accents**, mobile-first,
+with the palette defined as tokens in `frontend/src/styles/globals.css` (components
+reference only the semantic tokens, so the whole theme is controlled from that one
+file):
 
 | Token | Hex | Usage |
 | --- | --- | --- |
-| Background | `#F3F1E7` | App background (warm cream — never pure white) |
-| Surface / Card | `#FAF8EF` | Cards, inputs (soft ivory) |
-| Elevated | `#EFE8D8` | Raised surfaces, skeletons |
+| Background | `#E7D8C2` | App background (warm sand/taupe — never white) |
+| Surface / Card | `#F8F3EA` | Cards, inputs (warm ivory) |
+| Elevated | `#EFE2D0` | Raised surfaces, skeletons |
 | Primary | `#6F7D45` | Muted olive — primary CTAs (dominant color) |
 | Accent | `#B86B3C` | Muted terracotta — accents, used sparingly |
-| Destructive | `#B42318` | Errors, destructive actions (softer red) |
+| Destructive | `#B42318` | Errors, destructive actions |
 | Text | `#1F2933` | Foreground text |
-| Secondary text | `#64705D` | Muted text |
-| Border | `#D8D2BD` | Subtle warm borders (not orange) |
+| Secondary text | `#5F6757` | Muted text |
+| Border | `#C9B89E` | Subtle warm taupe borders (not orange) |
 
 Typography is **Inter** (loaded via `next/font`). Reusable primitives include
 `Button`, `Card`, `Input`, `Modal`, `TagPill`, `BottomNavigation`, and
-`PageContainer`. The theme has evolved by remapping these tokens only (dark →
-orange/white in Phase 17 → refined sage/olive/cream in Phase 18) — no component
-layouts were changed. Sage/olive is the dominant identity; terracotta appears only
-as an accent.
+`PageContainer`. The theme has only ever changed by remapping these tokens (dark →
+orange/white → sage/cream → the current warm sand/taupe) — no component layouts were
+changed. Sand/cream + olive is the identity; terracotta is an accent only.
 
 ## Conventions
 

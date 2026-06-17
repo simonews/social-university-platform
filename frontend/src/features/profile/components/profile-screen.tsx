@@ -43,6 +43,12 @@ function ProfileSignedIn({ user, onLogout }: { user: AuthUser; onLogout: () => v
           <h1 className="text-xl font-semibold tracking-tight">{user.displayName}</h1>
           <p className="text-sm text-muted-foreground">@{user.username}</p>
           {subtitle ? <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p> : null}
+          <Link
+            href={`/users/${user.id}`}
+            className="mt-1 w-fit text-xs font-medium text-accent underline-offset-2 hover:underline"
+          >
+            View public profile
+          </Link>
         </div>
       </header>
 
