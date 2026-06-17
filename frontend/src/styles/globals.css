@@ -1,35 +1,35 @@
 @import "tailwindcss";
 
 /*
- * Official visual identity — light, warm sage/olive/cream theme with terracotta
- * accents. Raw brand values live here as CSS variables and are mapped to Tailwind
- * theme tokens in the `@theme inline` block below. Components reference only the
- * semantic tokens (bg-background, text-foreground, bg-surface, …), so the whole
+ * Official visual identity — light, warm sand/taupe theme with olive primary and
+ * terracotta accents. Raw brand values live here as CSS variables and are mapped to
+ * Tailwind theme tokens in the `@theme inline` block below. Components reference only
+ * the semantic tokens (bg-background, text-foreground, bg-surface, …), so the whole
  * palette is controlled from this one place.
  */
 :root {
   --radius: 0.75rem;
 
-  --background: #f3f1e7; /* app background — warm cream (never pure white) */
+  --background: #e7d8c2; /* app background — warm sand/taupe (clearly not white) */
   --foreground: #1f2933; /* main text */
 
-  --surface: #faf8ef; /* cards, inputs — soft ivory */
-  --elevated: #efe8d8; /* raised surfaces, skeletons */
+  --surface: #f8f3ea; /* cards, inputs — warm ivory (stands out on the sand bg) */
+  --elevated: #efe2d0; /* raised surfaces, skeletons */
 
-  --card: #faf8ef;
+  --card: #f8f3ea;
   --card-foreground: #1f2933;
 
-  --popover: #faf8ef;
+  --popover: #f8f3ea;
   --popover-foreground: #1f2933;
 
   --primary: #6f7d45; /* muted olive — primary CTAs (dominant color) */
   --primary-foreground: #fffdf5;
 
-  --secondary: #efe8d8; /* soft warm — secondary buttons */
+  --secondary: #efe2d0; /* soft warm — secondary buttons */
   --secondary-foreground: #1f2933;
 
-  --muted: #efe8d8;
-  --muted-foreground: #64705d; /* secondary text */
+  --muted: #efe2d0;
+  --muted-foreground: #5f6757; /* secondary text */
 
   --accent: #b86b3c; /* muted terracotta — accents, used sparingly */
   --accent-foreground: #fffdf5;
@@ -37,8 +37,8 @@
   --destructive: #b42318; /* readable red, softer than neon */
   --destructive-foreground: #fffdf5;
 
-  --border: #d8d2bd; /* subtle warm border (not orange) */
-  --input: #d8d2bd;
+  --border: #c9b89e; /* subtle warm taupe border (not orange) */
+  --input: #c9b89e;
   --ring: #6f7d45;
 }
 
