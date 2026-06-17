@@ -118,7 +118,14 @@ function EventDetailView({ event, onChanged }: { event: EventDetail; onChanged: 
         )}
         <h1 className="text-2xl font-semibold tracking-tight">{event.title}</h1>
         <p className="text-sm text-muted-foreground">
-          Hosted by {event.creator.displayName} · @{event.creator.username}
+          Hosted by{" "}
+          <Link
+            href={`/users/${event.creator.id}`}
+            className="font-medium text-foreground underline-offset-2 hover:underline"
+          >
+            {event.creator.displayName}
+          </Link>{" "}
+          · @{event.creator.username}
         </p>
       </header>
 
@@ -192,12 +199,15 @@ function EventDetailView({ event, onChanged }: { event: EventDetail; onChanged: 
 
 function ParticipantChip({ user }: { user: EventCreatorSummary }) {
   return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface py-1 pl-1 pr-3">
+    <Link
+      href={`/users/${user.id}`}
+      className="inline-flex items-center gap-2 rounded-full border border-border bg-surface py-1 pl-1 pr-3 transition-colors hover:border-primary/40"
+    >
       <span className="flex size-6 items-center justify-center rounded-full bg-primary/20 text-[10px] font-semibold text-accent">
         {initialsOf(user.displayName)}
       </span>
       <span className="text-xs text-foreground">{user.displayName}</span>
-    </span>
+    </Link>
   );
 }
 

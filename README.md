@@ -4,17 +4,17 @@ A social platform for university students to discover and create events, join
 communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests.
 
-> **Status — Phase 17: Reliability surface, "Created by me" filter & light theme.**
-> The app now has a **light, warm orange/white theme** (token-only remap — no layout
-> changes). Reliability is **visible**: the profile shows the score, counts and a link
-> to a protected `/profile/reliability` history page (score + counts + a timeline of
-> entries with their deltas), both reading `GET /api/users/me/reliability` and
-> `.../reliability/history`. The **My Events** page gains a **"Created by me"** tab
-> (client-side filter over the user's participations by `event.creator.id` — no
-> backend change). The backend stays the source of truth for the score (never
-> computed on the client). Notifications, chat, payments, QR/geo check-in, manual
-> score edits and admin features remain not implemented. The backend MVP (Phases
-> 1–9) is complete and tested.
+> **Status — Phase 18: Public user profiles & refined sage/olive theme.** Creators
+> and participants are now clickable and open a **public profile** at `/users/:id`
+> (viewable signed-in or signed-out) showing display name, university/course, bio,
+> a reliability summary (score, counts and recent history) and interests — read from
+> `GET /api/users/:id`, `.../interests` and `.../reliability`. No email or password
+> hash is ever exposed. The light theme was **refined from orange/white to a softer
+> sage/olive/cream palette with terracotta accents** (token-only — no layout
+> changes): warm cream background (not white), ivory cards, muted-olive primary
+> CTAs, subtle warm borders (not orange). Messaging, following, notifications,
+> payments, admin tools and profile editing remain not implemented. The backend MVP
+> (Phases 1–9) is complete and tested.
 
 ## Tech stack
 
@@ -411,6 +411,27 @@ The service also exposes `getUserReliability(userId)` for `GET
 **Limitations:** the history page shows the most recent 50 entries (no pagination
 UI / "load more" yet), and there is no chart. The score is never recomputed on the
 client.
+
+## Public user profiles (frontend)
+
+Phase 18 adds read-only public profiles for any user.
+
+- **Route** (`/users/:id`): a public page (viewable signed-in or signed-out) that
+  loads three endpoints independently — `GET /api/users/:id` (identity, bio,
+  created/joined counts), `GET /api/users/:id/interests` (interest tags) and
+  `GET /api/users/:id/reliability` (score, counts, recent history). It shows display
+  name, @username, avatar initials, university/course, bio, the reliability summary
+  (with up to six recent entries, or "No reliability history yet.") and interests
+  (or a small empty state). If it's your own profile, a link to `/profile` is shown.
+- **Privacy:** only public fields are typed and rendered — **never email or
+  passwordHash**, and there are no edit controls.
+- **Error handling:** a 404 shows a "User not found" state; other errors show a
+  retry. Interests and reliability fail **independently** — if one fails the rest of
+  the profile still renders with an inline retry for the failed section.
+- **Clickable users:** the event detail page's creator and its participants preview
+  link to `/users/:id` (mandatory), as do the rows in the attendance panel. Feed and
+  My-Events cards intentionally do **not** link the creator name, because the whole
+  card is already a link to the event and nesting anchors is invalid HTML.
 
 ## Available scripts
 
@@ -869,26 +890,28 @@ via `npm test`); `npm run test:normalize` keeps a dependency-free check as well.
 
 ## Design system
 
-Light, warm, **orange/white**, mobile-first, with the palette defined as tokens in
-`frontend/src/styles/globals.css` (components reference only the semantic tokens, so
-the whole theme is controlled from that one file):
+Light, warm, **sage/olive/cream with terracotta accents**, mobile-first, with the
+palette defined as tokens in `frontend/src/styles/globals.css` (components reference
+only the semantic tokens, so the whole theme is controlled from that one file):
 
 | Token | Hex | Usage |
 | --- | --- | --- |
-| Background | `#FFF8F1` | App background (warm off-white) |
-| Surface / Card | `#FFFFFF` | Cards, inputs |
-| Elevated | `#FFF3E6` | Raised surfaces, skeletons |
-| Primary | `#EA7A1A` | Primary CTAs |
-| Accent | `#C2410C` | Emphasis text, active states, badges |
-| Destructive | `#DC2626` | Errors, destructive actions |
-| Text | `#1F2937` | Foreground text |
-| Secondary text | `#6B7280` | Muted text |
-| Border | `#F1D6B8` | Soft warm borders |
+| Background | `#F3F1E7` | App background (warm cream — never pure white) |
+| Surface / Card | `#FAF8EF` | Cards, inputs (soft ivory) |
+| Elevated | `#EFE8D8` | Raised surfaces, skeletons |
+| Primary | `#6F7D45` | Muted olive — primary CTAs (dominant color) |
+| Accent | `#B86B3C` | Muted terracotta — accents, used sparingly |
+| Destructive | `#B42318` | Errors, destructive actions (softer red) |
+| Text | `#1F2933` | Foreground text |
+| Secondary text | `#64705D` | Muted text |
+| Border | `#D8D2BD` | Subtle warm borders (not orange) |
 
 Typography is **Inter** (loaded via `next/font`). Reusable primitives include
 `Button`, `Card`, `Input`, `Modal`, `TagPill`, `BottomNavigation`, and
-`PageContainer`. The theme was switched from the previous dark palette by remapping
-these tokens only — no component layouts were changed.
+`PageContainer`. The theme has evolved by remapping these tokens only (dark →
+orange/white in Phase 17 → refined sage/olive/cream in Phase 18) — no component
+layouts were changed. Sage/olive is the dominant identity; terracotta appears only
+as an accent.
 
 ## Conventions
 
