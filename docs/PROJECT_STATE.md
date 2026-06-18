@@ -1,13 +1,13 @@
-# Quad — Project State (Handoff)
+# Agorìa — Project State (Handoff)
 
-> Purpose of this document: let a new developer (or a new AI session) continue Quad
+> Purpose of this document: let a new developer (or a new AI session) continue Agorìa
 > without reading the full build history. It reflects the project as of Phase 19.
 
 ---
 
 ## 1. Project Overview
 
-- **App name:** Quad
+- **App name:** Agorìa
 - **Purpose:** a social platform for university students to discover and create
   events (study groups, sports, social), join them, and build a **reliability
   score** based on whether they actually show up.
@@ -127,6 +127,7 @@ attendance → reliability updates.
 | `/register` | Register |
 | `/profile` | Current user's profile (protected view; CTA if signed out) |
 | `/profile/reliability` | Current user's reliability history (protected) |
+| `/profile/settings` | Edit profile fields + interests (protected) |
 | `/my-events` | Current user's participations + "Created by me" (protected) |
 | `/events/:id` | Event detail (join/leave, creator edit/cancel, attendance) |
 | `/events/create` | Create event (protected) |
@@ -190,7 +191,7 @@ All under the `/api` prefix. "Protected" = requires `Authorization: Bearer <toke
 
 **Frontend env (`frontend/.env.local`, see `.env.example`)**
 - `NEXT_PUBLIC_API_URL=http://localhost:3001/api`
-- `NEXT_PUBLIC_APP_NAME=Quad`
+- `NEXT_PUBLIC_APP_NAME=Agorìa`
 
 **Database (Docker):**
 ```
@@ -255,7 +256,7 @@ npm run dev            # http://localhost:3000
 - No end-to-end tests (backend has unit tests; frontend has none yet).
 - Not deployed yet.
 - No notifications, no chat, no maps/geolocation, no payments.
-- No profile editing UI, no admin tools, no following/friends.
+- No profile **image upload** (initials avatar only); no admin tools, no following/friends.
 - Some frontend lists are capped (My Events fetches the first 50–100; reliability
   history shows the most recent 50) with no "load more" UI.
 - The "Created by me" filter is **client-side** (filters the user's participations).
@@ -271,5 +272,5 @@ npm run dev            # http://localhost:3000
 3. **Screenshots / demo recording** (see `docs/DEMO_SCRIPT.md`).
 4. **Public user events list** — show a user's upcoming public events on `/users/:id`
    via `GET /api/events?creatorId=:id` + the existing `EventCard`.
-5. **Profile editing** (`PATCH /api/users/me` already exists on the backend).
+5. **Profile image upload** (needs external storage/CDN, public URLs, validation; initials only today).
 6. **Notifications / chat** — only much later; out of MVP scope.

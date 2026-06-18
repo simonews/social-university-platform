@@ -1,4 +1,5 @@
 import type { Tag } from "@/features/tags/types";
+import type { TagCategory } from "@/features/events/types";
 import { api } from "@/services/api-client";
 
 /**
@@ -8,4 +9,9 @@ import { api } from "@/services/api-client";
  */
 export function searchTags(q: string): Promise<Tag[]> {
   return api.get<Tag[]>("/tags/search", { query: { q } });
+}
+
+/** POST /api/tags — get-or-create a tag by name (defaults to the OTHER category). */
+export function createTag(name: string, category: TagCategory = "OTHER"): Promise<Tag> {
+  return api.post<Tag>("/tags", { name, category });
 }

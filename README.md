@@ -1,17 +1,19 @@
-# Social University Platform
+# Agorìa
 
-A social platform for university students to discover and create events, join
-communities and study groups, organize sports activities, and build a
-reliability score through tags and shared interests.
+**Agorìa** is a social platform for university students to discover and create events,
+join communities and study groups, organize sports activities, and build a
+reliability score through tags and shared interests. (Working title during early
+development: "Quad" — the repository and package names are unchanged.)
 
-> **Status — Phase 19: Final polish, handoff & demo readiness.** The MVP is feature-
-> complete for its scope: auth, public profiles, the full event lifecycle (create /
-> edit / cancel), join / leave / waitlist, attendance, and reliability — on a warm
-> **sand/taupe** light theme with olive primary CTAs and terracotta accents. This
-> phase refined the background from pale cream to a warmer sand/taupe, removed
-> leftover foundation-phase files, and added handoff docs (see **Documentation**
-> below). Notifications, chat, payments, maps, profile editing and admin tools remain
-> out of scope. The backend MVP (Phases 1–9) is complete and unit-tested.
+> **Status — Phase 20: Branding, profile settings & deploy prep.** The app now ships
+> under its final name **Agorìa**, shown in a persistent top bar (linking home). A new
+> **`/profile/settings`** screen lets the signed-in user edit their public profile
+> (display name, university, course, bio via `PATCH /api/users/me`) and **edit their
+> interests** (search/add/create/remove tags, saved via `PUT /api/users/me/interests`);
+> changes reflect on the profile and public profile after refetch. A
+> **[deployment guide](./docs/DEPLOYMENT_GUIDE.md)** was added (Vercel + Render/Railway
+> + managed Postgres). No image upload, password/email change, chat, notifications,
+> payments or admin tools. The backend MVP (Phases 1–9) is complete and tested.
 
 ## Documentation
 
@@ -21,9 +23,11 @@ Handoff and demo docs live in [`docs/`](./docs):
   architecture, routes, endpoints, env setup, critical rules, limitations and next
   work. Start here to continue the project in a fresh session.
 - [`docs/DEMO_SCRIPT.md`](./docs/DEMO_SCRIPT.md) — a ~10-minute walkthrough for
-  presenting Quad to a professor.
+  presenting Agorìa to a professor.
 - [`docs/QA_CHECKLIST.md`](./docs/QA_CHECKLIST.md) — practical pre-demo / release QA
   checklist (backend, frontend, manual flows, visual).
+- [`docs/DEPLOYMENT_GUIDE.md`](./docs/DEPLOYMENT_GUIDE.md) — how to deploy (Vercel +
+  Render/Railway + managed Postgres): env vars, production warnings and post-deploy QA.
 
 ## Tech stack
 
@@ -151,7 +155,6 @@ cp .env.example .env.local        # Windows PowerShell: copy .env.example .env.l
 
 ```
 NEXT_PUBLIC_API_URL=http://localhost:3001/api
-NEXT_PUBLIC_APP_NAME=Quad
 ```
 
 ### Backend
@@ -441,6 +444,23 @@ Phase 18 adds read-only public profiles for any user.
   link to `/users/:id` (mandatory), as do the rows in the attendance panel. Feed and
   My-Events cards intentionally do **not** link the creator name, because the whole
   card is already a link to the event and nesting anchors is invalid HTML.
+
+## Profile settings & interests (frontend)
+
+Phase 20 adds an authenticated settings screen at `/profile/settings` (linked from a
+"Settings" card on the profile).
+
+- **Profile fields:** edit display name, university, course and bio via
+  `PATCH /api/users/me` (username is shown read-only; email, password and reliability
+  are never editable). Validation mirrors the backend; on success the auth context is
+  refreshed so the profile reflects the change.
+- **Interests:** load `GET /api/users/me/interests`, then search existing tags, add
+  them, create a new tag if there's no match (get-or-create via `POST /api/tags`,
+  category `OTHER`) or remove one, and save the whole set with
+  `PUT /api/users/me/interests`. The profile and public profile show the updated
+  interests after refetch. No `userId` is ever sent.
+- **Avatar:** still initials only — real image upload is intentionally out of scope
+  (it needs external storage, public URLs, validation and security).
 
 ## Available scripts
 

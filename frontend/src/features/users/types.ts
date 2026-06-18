@@ -27,3 +27,29 @@ export interface PublicUserProfile {
   createdEventsCount: number;
   joinedEventsCount: number;
 }
+
+/** Response of PATCH /api/users/me (the editable public profile). */
+export interface MyProfile {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  university: string;
+  course: string | null;
+  bio: string | null;
+  reliabilityScore: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * PATCH /api/users/me payload — editable public fields only. Empty/cleared
+ * fields are omitted by the caller (the backend rejects empty displayName/
+ * university/course); bio may be sent as an empty string to clear it.
+ */
+export interface UpdateProfileRequest {
+  displayName?: string;
+  university?: string;
+  course?: string;
+  bio?: string;
+}

@@ -1,4 +1,4 @@
-# Quad — QA Checklist
+# Agorìa — QA Checklist
 
 Run before a demo or a release candidate. Tick each item.
 

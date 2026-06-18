@@ -1,6 +1,6 @@
-# Quad — Demo Script
+# Agorìa — Demo Script
 
-A ~10-minute walkthrough to present Quad to a professor. Pair it with
+A ~10-minute walkthrough to present Agorìa to a professor. Pair it with
 `docs/QA_CHECKLIST.md` before demoing.
 
 ---
