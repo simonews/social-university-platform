@@ -5,8 +5,10 @@ import { Search } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/features/auth/use-auth";
 import { getEvents } from "@/services/events/events-api";
-import type { EventListItem, EventSort } from "@/features/events/types";
+import { displayUniversity } from "@/features/universities/universities";
+import type { EventListItem, EventScope, EventSort } from "@/features/events/types";
 
 import { EventCard } from "./event-card";
 import { EventsEmptyState } from "./events-empty-state";
@@ -23,11 +25,28 @@ const SORT_OPTIONS: { value: EventSort; label: string }[] = [
   { value: "popular", label: "Popular" },
 ];
 
+const SCOPE_OPTIONS: { value: EventScope; label: string }[] = [
+  { value: "my-university", label: "My university" },
+  { value: "all", label: "All universities" },
+];
+
 export function EventsFeed() {
+  const { isAuthenticated, isLoading: authLoading, user } = useAuth();
+
   const [search, setSearch] = React.useState("");
   const [debouncedSearch, setDebouncedSearch] = React.useState("");
   const [sort, setSort] = React.useState<EventSort>("upcoming");
+  // null until auth resolves; then defaults to my-university (signed in) / all.
+  const [scope, setScope] = React.useState<EventScope | null>(null);
   const [state, setState] = React.useState<FeedState>({ status: "loading" });
+
+  // Decide the initial scope once, when auth is known (without overriding a
+  // scope the user has since chosen).
+  React.useEffect(() => {
+    if (!authLoading) {
+      setScope((current) => current ?? (isAuthenticated ? "my-university" : "all"));
+    }
+  }, [authLoading, isAuthenticated]);
 
   // Debounce the search input so we don't query on every keystroke.
   React.useEffect(() => {
@@ -36,21 +55,30 @@ export function EventsFeed() {
   }, [search]);
 
   const load = React.useCallback(async () => {
+    if (scope === null) {
+      return; // wait until the initial scope is decided
+    }
     setState({ status: "loading" });
     try {
       const data = await getEvents({
         sort,
+        scope,
         ...(debouncedSearch ? { search: debouncedSearch } : {}),
       });
       setState({ status: "ready", items: data.items });
     } catch {
       setState({ status: "error" });
     }
-  }, [sort, debouncedSearch]);
+  }, [sort, scope, debouncedSearch]);
 
   React.useEffect(() => {
     void load();
   }, [load]);
+
+  const myUniversity = scope === "my-university";
+  const scopeLabel = myUniversity
+    ? `Showing events at ${displayUniversity(user?.university)}`
+    : "Showing events from all universities";
 
   return (
     <div className="flex flex-col gap-5">
@@ -65,6 +93,30 @@ export function EventsFeed() {
             aria-label="Search events"
           />
         </div>
+
+        {isAuthenticated ? (
+          <div className="flex gap-2">
+            {SCOPE_OPTIONS.map((option) => {
+              const active = option.value === scope;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setScope(option.value)}
+                  aria-pressed={active}
+                  className={cn(
+                    "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                    active
+                      ? "border-primary/40 bg-primary/15 text-accent"
+                      : "border-border bg-surface text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
 
         <div className="flex gap-2">
           {SORT_OPTIONS.map((option) => {
@@ -87,9 +139,19 @@ export function EventsFeed() {
             );
           })}
         </div>
+
+        {scope !== null ? (
+          <p className="text-xs text-muted-foreground">{scopeLabel}</p>
+        ) : null}
       </div>
 
-      <FeedBody state={state} hasSearch={debouncedSearch.length > 0} onRetry={load} />
+      <FeedBody
+        state={state}
+        hasSearch={debouncedSearch.length > 0}
+        myUniversity={myUniversity}
+        canCreate={isAuthenticated}
+        onRetry={load}
+      />
     </div>
   );
 }
@@ -97,10 +159,14 @@ export function EventsFeed() {
 function FeedBody({
   state,
   hasSearch,
+  myUniversity,
+  canCreate,
   onRetry,
 }: {
   state: FeedState;
   hasSearch: boolean;
+  myUniversity: boolean;
+  canCreate: boolean;
   onRetry: () => void;
 }) {
   if (state.status === "loading") {
@@ -110,11 +176,18 @@ function FeedBody({
     return <EventsErrorState onRetry={onRetry} />;
   }
   if (state.items.length === 0) {
-    return (
-      <EventsEmptyState
-        message={hasSearch ? "No events match your search." : undefined}
-      />
-    );
+    if (hasSearch) {
+      return <EventsEmptyState message="No events match your search." />;
+    }
+    if (myUniversity) {
+      return (
+        <EventsEmptyState
+          message="No events at your university yet."
+          cta={canCreate ? { label: "Create an event", href: "/events/create" } : undefined}
+        />
+      );
+    }
+    return <EventsEmptyState />;
   }
   return (
     <div className="flex flex-col gap-4">

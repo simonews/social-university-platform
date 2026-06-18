@@ -30,6 +30,8 @@ Run before a demo or a release candidate. Tick each item.
 - [ ] **Profile** shows identity + reliability summary
 - [ ] **Public profile** (`/users/:id`) loads signed in and signed out; **no email shown**
 - [ ] **Feed** lists events; cards link to detail
+- [ ] **University scope** — signed in, the feed defaults to **My university** (label shows the university); the **All universities** toggle widens results; anonymous defaults to all universities
+- [ ] **Registration / settings university** is a **select** (no free text); an event created by a user appears in that university's My-university feed but not another university's
 - [ ] **Event detail** loads (info, participants, panels)
 - [ ] **Create event** publishes and redirects to the new event
 - [ ] **Edit event** (as creator) saves changes

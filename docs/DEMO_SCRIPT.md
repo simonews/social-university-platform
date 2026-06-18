@@ -26,8 +26,11 @@ A ~10-minute walkthrough to present Agorìa to a professor. Pair it with
 ## Demo Flow
 
 1. **Home feed (`/`)** — show the events feed: cards with title, time, location,
-   capacity, tags, creator. Mention it reads the live `GET /api/events`.
-2. **Login** — sign in as `giuliarossi` / `Password123!`.
+   capacity, tags, creator. Mention it reads the live `GET /api/events` (signed out,
+   this shows **all universities**).
+2. **Login** — sign in as `giuliarossi` / `Password123!`. Note the feed now defaults
+   to **My university** (see the "Showing events at …" label); use the **All
+   universities** toggle to widen it. Events belong to their creator's university.
 3. **Profile (`/profile`)** — show identity, the **reliability score** card with
    counts, and the "View public profile" / "My events" links.
 4. **Reliability history (`/profile/reliability`)** — show the score, the

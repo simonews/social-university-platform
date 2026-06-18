@@ -1,4 +1,6 @@
-import { IsOptional, IsString, IsUrl, MaxLength, MinLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUrl, MaxLength, MinLength } from 'class-validator';
+
+import { ALLOWED_UNIVERSITY_NAMES } from '../../common/universities';
 
 /**
  * Editable profile fields only. id, email, username and reliabilityScore are
@@ -25,8 +27,9 @@ export class UpdateUserDto {
 
   @IsOptional()
   @IsString()
-  @MinLength(1)
-  @MaxLength(100)
+  @IsIn(ALLOWED_UNIVERSITY_NAMES, {
+    message: 'university must be one of the supported universities',
+  })
   university?: string;
 
   @IsOptional()

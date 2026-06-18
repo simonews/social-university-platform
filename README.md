@@ -5,15 +5,17 @@ join communities and study groups, organize sports activities, and build a
 reliability score through tags and shared interests. (Working title during early
 development: "Quad" — the repository and package names are unchanged.)
 
-> **Status — Phase 20: Branding, profile settings & deploy prep.** The app now ships
-> under its final name **Agorìa**, shown in a persistent top bar (linking home). A new
-> **`/profile/settings`** screen lets the signed-in user edit their public profile
-> (display name, university, course, bio via `PATCH /api/users/me`) and **edit their
-> interests** (search/add/create/remove tags, saved via `PUT /api/users/me/interests`);
-> changes reflect on the profile and public profile after refetch. A
-> **[deployment guide](./docs/DEPLOYMENT_GUIDE.md)** was added (Vercel + Render/Railway
-> + managed Postgres). No image upload, password/email change, chat, notifications,
-> payments or admin tools. The backend MVP (Phases 1–9) is complete and tested.
+> **Status — Phase 21: University scope.** The event feed is now scoped to the
+> signed-in user's **university community** by default, with a **My university / All
+> universities** toggle (anonymous visitors default to all universities). Events are
+> scoped by their **creator's university** — no event-level field was added — and the
+> feed filters on the backend via `GET /api/events?scope=my-university|all`. University
+> is now a **controlled selection** (12 supported universities) in registration and
+> profile settings, validated server-side against an allowed list so filtering stays
+> reliable; legacy/free-text values still display sensibly. No maps, geolocation or
+> distance radius. The previous phases' branding (**Agorìa**), profile settings,
+> public profiles, reliability, attendance and the full event lifecycle are unchanged.
+> The backend MVP (Phases 1–9) is complete and tested.
 
 ## Documentation
 
@@ -267,6 +269,14 @@ replacing the previous mock events.
   a logged-in user additionally sees their own PRIVATE events in the feed and can
   open them; logged-out users see only PUBLIC events. No extra frontend
   authorization logic is applied beyond rendering what the backend returns.
+- **University scope (Phase 21):** signed-in users default to their own university
+  community via a **My university / All universities** toggle, which calls
+  `GET /api/events?scope=my-university` or `?scope=all`. The feed shows a small
+  label ("Showing events at &lt;university&gt;" / "Showing events from all
+  universities"). Events are scoped by their **creator's university** (no event-level
+  field), filtered on the backend. Anonymous visitors default to All universities.
+  The My-university empty state reads "No events at your university yet." with a
+  Create CTA; All-universities keeps the generic empty state.
 
 This phase is **read-only**: creating events and joining/leaving are not wired up
 yet. The backend must be running and seeded (see *Run*).

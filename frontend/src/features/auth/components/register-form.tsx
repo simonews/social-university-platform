@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { UniversitySelect } from "@/features/universities/components/university-select";
 import { useAuth } from "@/features/auth/use-auth";
 import { ApiError } from "@/services/api-error";
 
@@ -42,6 +43,10 @@ export function RegisterForm() {
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    if (!form.university) {
+      setError("Please select your university.");
+      return;
+    }
     setSubmitting(true);
     try {
       const course = form.course.trim();
@@ -133,12 +138,10 @@ export function RegisterForm() {
         </Field>
 
         <Field label="University" htmlFor="university">
-          <Input
+          <UniversitySelect
             id="university"
-            name="university"
             value={form.university}
-            onChange={update("university")}
-            placeholder="Università di Bologna"
+            onChange={(value) => setForm((current) => ({ ...current, university: value }))}
             required
             disabled={submitting}
           />

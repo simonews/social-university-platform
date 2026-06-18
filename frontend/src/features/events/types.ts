@@ -54,12 +54,16 @@ export interface EventDetail extends EventListItem {
   participants: EventCreatorSummary[];
 }
 
+/** Feed scope: the authenticated user's university, or all universities. */
+export type EventScope = "my-university" | "all";
+
 /** Query parameters accepted by `GET /api/events`. */
 export interface EventsListQuery {
   page?: number;
   limit?: number;
   search?: string;
   university?: string;
+  scope?: EventScope;
   tag?: string;
   category?: TagCategory;
   status?: EventStatus;

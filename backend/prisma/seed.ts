@@ -61,7 +61,7 @@ async function main(): Promise<void> {
     username: 'simonegreco',
     displayName: 'Simone Greco',
     bio: 'Ing. Informatica — sempre in cerca di gruppi studio e partite a calcetto.',
-    university: 'Politecnico di Torino',
+    university: 'Università degli Studi di Torino',
     course: 'Ingegneria Informatica',
     reliabilityScore: 97, // 100 - 5 (CANCELLED_LATE) + 2 (ATTENDED_EVENT)
   };
@@ -72,7 +72,7 @@ async function main(): Promise<void> {
     displayName: 'Giulia Rossi',
     avatarUrl: 'https://i.pravatar.cc/150?u=giuliarossi',
     bio: 'Matematica @ UniBo. Organizzo sessioni di studio collettive.',
-    university: 'Università di Bologna',
+    university: 'Alma Mater Studiorum - Università di Bologna',
     course: 'Matematica',
     reliabilityScore: 100, // 100 - 2 (CANCELLED_EARLY) + 2 (ATTENDED_EVENT)
   };
@@ -92,7 +92,7 @@ async function main(): Promise<void> {
     username: 'elenaferrari',
     displayName: 'Elena Ferrari',
     bio: 'Erasmus coordinator wannabe. Padel addict.',
-    university: 'Università di Bologna',
+    university: 'Alma Mater Studiorum - Università di Bologna',
     course: 'Economia',
     reliabilityScore: 98, // 100 - 2 (CANCELLED_EARLY)
   };
@@ -102,7 +102,7 @@ async function main(): Promise<void> {
     username: 'lucamoretti',
     displayName: 'Luca Moretti',
     bio: 'Startup, hackathon e troppi caffè.',
-    university: 'Politecnico di Torino',
+    university: 'Università degli Studi di Torino',
     reliabilityScore: 88, // 100 - 15 (NO_SHOW) + 3 (ORGANIZER_BONUS)
   };
   const users = [simone, giulia, marco, elena, luca];

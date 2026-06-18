@@ -105,7 +105,12 @@ attendance → reliability updates.
 - **Reliability history** (`/profile/reliability`): score, counts, entry timeline.
 - **Public profiles** (`/users/:id`): identity, bio, reliability summary + recent
   entries, interests; no private data; partial-failure handling.
-- **Events feed** (`/`) and **detail** (`/events/:id`).
+- **Events feed** (`/`) and **detail** (`/events/:id`); the feed is
+  **university-scoped** — a My university / All universities toggle that defaults to
+  the signed-in user's university (anonymous visitors default to all).
+- **Controlled university selection:** registration and `/profile/settings` use a
+  searchable select over a fixed list of 12 universities (no free text), validated
+  server-side; `displayUniversity()` still renders legacy values sensibly.
 - **Join / leave / waitlist** (participation panel on the detail page).
 - **My Events** (`/my-events`): Upcoming / Past / Joined / Waitlisted / Attended /
   No-show / Cancelled tabs.
@@ -261,6 +266,11 @@ npm run dev            # http://localhost:3000
   history shows the most recent 50) with no "load more" UI.
 - The "Created by me" filter is **client-side** (filters the user's participations).
 - The public profile shows counts but **does not list the user's events yet**.
+- **University scope** filters by the **creator's university** only — no event-level
+  university, no campuses, and no nearby-university / distance-radius / geolocation
+  features. The controlled list is a fixed 12 universities kept in sync between
+  `frontend/src/features/universities/universities.ts` and
+  `backend/src/common/universities.ts`.
 
 ---
 
@@ -273,4 +283,7 @@ npm run dev            # http://localhost:3000
 4. **Public user events list** — show a user's upcoming public events on `/users/:id`
    via `GET /api/events?creatorId=:id` + the existing `EventCard`.
 5. **Profile image upload** (needs external storage/CDN, public URLs, validation; initials only today).
-6. **Notifications / chat** — only much later; out of MVP scope.
+6. **Cross-university & list growth** — allow events to opt into more than one
+   university community, expand the controlled list, and (much later) a real
+   University model with campuses / nearby universities.
+7. **Notifications / chat** — only much later; out of MVP scope.

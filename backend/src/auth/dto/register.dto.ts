@@ -1,4 +1,6 @@
-import { IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+
+import { ALLOWED_UNIVERSITY_NAMES } from '../../common/universities';
 
 export class RegisterDto {
   @IsEmail()
@@ -28,8 +30,9 @@ export class RegisterDto {
   password!: string;
 
   @IsString()
-  @MinLength(1)
-  @MaxLength(100)
+  @IsIn(ALLOWED_UNIVERSITY_NAMES, {
+    message: 'university must be one of the supported universities',
+  })
   university!: string;
 
   @IsOptional()

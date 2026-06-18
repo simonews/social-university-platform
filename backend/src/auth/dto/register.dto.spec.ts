@@ -9,7 +9,7 @@ const VALID = {
   username: 'mario.rossi',
   displayName: 'Mario Rossi',
   password: 'Password123',
-  university: 'Università di Bologna',
+  university: 'Alma Mater Studiorum - Università di Bologna',
 };
 
 function validate(payload: Record<string, unknown>) {
@@ -50,6 +50,14 @@ describe('RegisterDto validation', () => {
 
   it('rejects a username with illegal characters', () => {
     expect(hasErrorOn({ ...VALID, username: 'mario rossi!' }, 'username')).toBe(true);
+  });
+
+  it('rejects a university outside the controlled list', () => {
+    expect(hasErrorOn({ ...VALID, university: 'Hogwarts' }, 'university')).toBe(true);
+  });
+
+  it('accepts another supported university', () => {
+    expect(hasErrorOn({ ...VALID, university: 'Università della Calabria' }, 'university')).toBe(false);
   });
 
   it('rejects unknown properties (e.g. an injected role)', () => {
