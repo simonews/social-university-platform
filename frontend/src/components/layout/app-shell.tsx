@@ -30,7 +30,7 @@ function TopBar() {
         >
           <span className="size-2.5 rounded-full bg-accent" aria-hidden />
           <span className="font-serif text-2xl font-semibold italic tracking-tight text-primary md:text-3xl">
-          {env.appName}
+            {env.appName}
           </span>
         </Link>
       </div>

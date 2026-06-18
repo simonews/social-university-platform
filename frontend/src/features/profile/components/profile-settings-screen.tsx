@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { TagPill } from "@/components/common/tag-pill";
 import { PageContainer } from "@/components/layout/page-container";
+import { UniversitySelect } from "@/features/universities/components/university-select";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/features/auth/use-auth";
 import { ApiError } from "@/services/api-error";
@@ -171,11 +172,11 @@ function ProfileForm({
         </Field>
 
         <Field label="University" htmlFor="university" required error={fieldErrors.university}>
-          <Input
+          <UniversitySelect
             id="university"
             value={university}
-            onChange={(event) => setUniversity(event.target.value)}
-            maxLength={100}
+            onChange={setUniversity}
+            required
             disabled={saving}
           />
         </Field>

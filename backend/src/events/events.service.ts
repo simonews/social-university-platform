@@ -68,7 +68,8 @@ export class EventsService {
 
   async findAll(query: QueryEventsDto, currentUser?: AuthenticatedUser) {
     const { page, limit } = query;
-    const where = this.buildWhere(query, currentUser);
+    const scopedUniversity = await this.resolveScopedUniversity(query.scope, currentUser);
+    const where = this.buildWhere(query, currentUser, scopedUniversity);
 
     const [items, total] = await this.prisma.$transaction([
       this.prisma.event.findMany({
@@ -255,7 +256,30 @@ export class EventsService {
   // Helpers
   // --------------------------------------------------------------------------
 
-  private buildWhere(query: QueryEventsDto, currentUser?: AuthenticatedUser): Prisma.EventWhereInput {
+  /**
+   * For `scope=my-university`, resolves the authenticated caller's university
+   * (fetched fresh, since it isn't carried in the JWT). Returns undefined for
+   * any other scope or for anonymous callers, which falls back to all events.
+   */
+  private async resolveScopedUniversity(
+    scope: string | undefined,
+    currentUser?: AuthenticatedUser,
+  ): Promise<string | undefined> {
+    if (scope !== 'my-university' || !currentUser) {
+      return undefined;
+    }
+    const me = await this.prisma.user.findUnique({
+      where: { id: currentUser.id },
+      select: { university: true },
+    });
+    return me?.university ?? undefined;
+  }
+
+  private buildWhere(
+    query: QueryEventsDto,
+    currentUser?: AuthenticatedUser,
+    scopedUniversity?: string,
+  ): Prisma.EventWhereInput {
     const { search, university, tag, category, status, visibility, creatorId, from, to } = query;
     const where: Prisma.EventWhereInput = {};
 
@@ -268,8 +292,11 @@ export class EventsService {
     if (creatorId) {
       where.creatorId = creatorId;
     }
-    if (university) {
-      where.creator = { university };
+    // `scope=my-university` (resolved to the caller's university) takes precedence
+    // over an explicit `university` filter; events are scoped by their creator.
+    const effectiveUniversity = scopedUniversity ?? university;
+    if (effectiveUniversity) {
+      where.creator = { university: effectiveUniversity };
     }
     if (search) {
       where.OR = [

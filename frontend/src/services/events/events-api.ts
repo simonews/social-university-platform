@@ -18,6 +18,7 @@ function serializeQuery(query: EventsListQuery): ApiRequestOptions["query"] {
     limit: query.limit,
     search: query.search,
     university: query.university,
+    scope: query.scope,
     tag: query.tag,
     category: query.category,
     status: query.status,

@@ -1,7 +1,8 @@
 import { EventStatus, EventVisibility, TagCategory } from '@prisma/client';
-import { IsDateString, IsEnum, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsDateString, IsEnum, IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { EVENT_SCOPE_VALUES, type EventScope } from '../../common/universities';
 
 export enum EventSort {
   UPCOMING = 'upcoming',
@@ -20,6 +21,16 @@ export class QueryEventsDto extends PaginationQueryDto {
   @IsString()
   @MaxLength(100)
   university?: string;
+
+  /**
+   * Feed scope. `my-university` restricts to the authenticated user's university
+   * (falls back to all events when unauthenticated); `all` shows every
+   * university. Omitted = existing behaviour (only the explicit `university`
+   * filter applies).
+   */
+  @IsOptional()
+  @IsIn(EVENT_SCOPE_VALUES)
+  scope?: EventScope;
 
   /** Tag name or normalizedName. */
   @IsOptional()
